@@ -2405,6 +2405,17 @@ $(document).ready(function() {
         }).addClass('active');
     }
 
+    // Profilváltás (Kaneo #169): a profil minden fül alap-szűrőjét átállítja.
+    // Az üzenetek fül szűrője csak itt áll át; a #filterDiak change-handlere
+    // szándékosan nem nyúl hozzá (a fül-szűrő felülbírálható marad).
+    document.addEventListener('sulihub:profilvaltas', function (e) {
+        const diak = (e.detail && e.detail.diak) || '';
+        $('#uzenetFilterDiak').val(diak);
+        $('#rewardFilterDiak').val(diak);
+        $('#riportDiak').val(diak);
+        setDiakFilter(diak);
+    });
+
     function goToEvents(opts) {
         opts = opts || {};
         if (opts.diak !== undefined) $('#filterDiak').val(opts.diak || '');
@@ -3345,7 +3356,8 @@ $(document).ready(function() {
 
     function keresesFuttat(q) {
         if (!q || q.length < 2) return;
-        $.getJSON(`/api/kereses?q=${encodeURIComponent(q)}&limit=20`)
+        const diak = document.body.dataset.profil || '';
+        $.getJSON(`/api/kereses?q=${encodeURIComponent(q)}&limit=20&diak=${encodeURIComponent(diak)}`)
             .done(renderKereses)
             .fail(function() {
                 $('#keresesEredmeny').html('<div class="text-danger small p-2">A keresés nem sikerült.</div>');

@@ -58,8 +58,57 @@
             font-size: .8rem; font-weight: 600; padding: .22rem .55rem; border-radius: 999px;
             color: #5b6b82; background: #eef3fb; border: 1px solid #dbe6f5; white-space: nowrap;
         }
+        /* Profilválasztó (Kaneo #169) */
+        .app-profile { display: flex; align-items: center; flex: 0 0 auto; }
+        .app-profile-btn {
+            width: 44px; height: 44px; padding: 0; border-radius: 50%;
+            border: 1px solid #dbe6f5; background: #fff;
+            display: inline-flex; align-items: center; justify-content: center;
+            box-shadow: 0 1px 3px rgba(13, 110, 253, .08);
+        }
+        .app-profile-btn:hover, .app-profile-btn:focus {
+            background: #f4f8ff; border-color: #bcd3f5;
+        }
+        .app-profile-btn::after { display: none; }
+        .app-profile-btn .avatar { width: 34px; height: 34px; font-size: .78rem; }
+        .app-profile-btn .fa-users { color: #1d4ed8; font-size: 1rem; }
+        .profil-menu { min-width: 250px; max-height: min(60vh, 430px); overflow-y: auto; }
+        .profil-menu .profil-menu-item { display: flex; align-items: center; gap: .55rem; }
+        .profil-menu .profil-menu-item .text-truncate { flex: 1 1 auto; min-width: 0; }
+        .profil-menu .profil-menu-item .avatar { width: 28px; height: 28px; font-size: .68rem; }
+        .profil-menu .profil-pipa { color: #198754; }
+        .profil-menu .profil-menu-szuro { padding: .35rem .6rem .45rem; }
+        .profil-grid {
+            display: flex; flex-wrap: wrap; justify-content: center;
+            gap: .7rem;
+        }
+        .profil-kartya {
+            display: flex; align-items: center; gap: .6rem; padding: .7rem .8rem;
+            border: 1px solid #dbe6f5; border-radius: .7rem; background: #fff;
+            text-align: left; min-height: 56px;
+            flex: 1 1 150px; max-width: 230px;
+        }
+        .profil-kartya:hover, .profil-kartya:focus {
+            border-color: #8ab4f8; background: #f7faff;
+            box-shadow: 0 2px 8px rgba(13, 110, 253, .12);
+        }
+        .profil-kartya .avatar { width: 36px; height: 36px; font-size: .8rem; }
+        .profil-kartya-nev { font-weight: 600; overflow-wrap: anywhere; }
+        .profil-szuro { margin-bottom: .7rem; }
+        .profil-note { font-size: .78rem; color: #6c757d; }
         .app-right { display: flex; align-items: center; gap: .45rem; margin-left: auto; min-width: 0; }
         .app-scheduler { width: 100%; max-width: 380px; min-width: 200px; flex: 1 1 auto; }
+        /* A profilgomb miatt 1400 px alatt kicsit tömörebb a szinkron-sáv, hogy ne csorduljon túl. */
+        @media (max-width: 1399.98px) {
+            .app-scheduler { max-width: 320px; min-width: 170px; }
+        }
+        /* Tableten a fejléc két sorba tördel, hogy a profilgomb mellett se csorduljon túl. */
+        @media (min-width: 768px) and (max-width: 1199.98px) {
+            .app-header { flex-wrap: wrap; }
+            .app-brand { flex: 1 1 auto; }
+            .app-profile { order: 1; margin-left: auto; }
+            .app-right { flex: 1 1 100%; order: 2; margin-left: 0; flex-wrap: wrap; }
+        }
         #schedulerCompact {
             width: 100%; justify-content: center; background: #f8fafc; border: 1px solid #e2e8f0;
             border-radius: 999px; padding: .42rem .9rem; font-size: .82rem; box-shadow: none;
@@ -626,7 +675,8 @@
             .app-header .app-title { font-size: 1.8rem; line-height: 1.2; }
             .app-logo { width: 88px; height: 41px; }
             .app-version { font-size: .78rem; }
-            .app-brand { flex: 1 1 100%; order: 1; justify-content: flex-start; }
+            .app-brand { flex: 1 1 auto; order: 1; justify-content: flex-start; }
+            .app-profile { order: 1; margin-left: auto; }
             .app-right { flex: 1 1 100%; order: 2; margin-left: 0; flex-wrap: wrap; gap: .5rem; }
             .app-scheduler { flex: 1 1 100%; order: 1; max-width: none; min-width: 0; }
             .app-left { order: 2; flex: 1 1 auto; height: 44px; }
@@ -1000,6 +1050,18 @@
             <span class="app-title fw-bold">SuliHub</span>
             <span class="app-version" title="Telepített verzió">{{ app_version }}</span>
         </a>
+
+        {% if profilok|length > 1 %}
+        <div class="app-profile dropdown" id="profilKapcsolo">
+            <button class="btn app-profile-btn dropdown-toggle" type="button" id="profilKapcsoloBtn"
+                    data-bs-toggle="dropdown" aria-expanded="false"
+                    title="Profil kiválasztása" aria-label="Profil kiválasztása">
+                <span id="profilAvatar" aria-hidden="true"><i class="fa-solid fa-users"></i></span>
+            </button>
+            <ul class="dropdown-menu dropdown-menu-end profil-menu" id="profilMenu"
+                aria-labelledby="profilKapcsoloBtn"></ul>
+        </div>
+        {% endif %}
 
         <div class="app-right">
             <div class="app-control-group app-left">
@@ -2455,6 +2517,48 @@
         </div>
     </div>
 
+{% if profilok|length > 1 %}
+    <!-- PROFILVÁLASZTÓ (Kaneo #169): első látogatás + fejléc-avatar -->
+    <div class="modal fade" id="profilModal" tabindex="-1" aria-labelledby="profilModalTitle"
+         aria-hidden="true" data-bs-backdrop="static" data-bs-keyboard="false">
+        <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header py-2">
+                    <h6 class="modal-title" id="profilModalTitle">
+                        <i class="fa-solid fa-user-circle me-2"></i>Ki használja a SuliHubot?
+                    </h6>
+                </div>
+                <div class="modal-body">
+                    <p class="text-muted small mb-3">
+                        Válaszd ki, ki vagy – utána minden nézet alapból a saját adataidat mutatja.
+                        A testvérek adatai továbbra is megtekinthetők, a profilt bármikor átválthatod.
+                    </p>
+                    <div id="profilSzuroWrap" class="profil-szuro{% if profilok|length <= 8 %} d-none{% endif %}">
+                        <input type="search" id="profilSzuro" class="form-control form-control-sm"
+                               placeholder="Keresés név szerint…" autocomplete="off"
+                               aria-label="Profil keresése név szerint">
+                    </div>
+                    <div class="profil-grid" id="profilKartyak">
+                        {% for p in profilok %}
+                        <button type="button" class="profil-kartya" data-diak="{{ p }}">
+                            <span class="avatar profil-kartya-avatar" aria-hidden="true"></span>
+                            <span class="profil-kartya-nev">{{ p }}</span>
+                        </button>
+                        {% endfor %}
+                    </div>
+                    <button type="button" class="btn btn-outline-secondary w-100 mt-3" id="profilSzuloi">
+                        <i class="fa-solid fa-users me-2"></i>Szülői nézet – minden gyermek adata
+                    </button>
+                    <p class="profil-note mt-3 mb-0">
+                        Ez csak a kezdőnézetet állítja be. Nem belépés, nincs jelszó/PIN; a testvérek
+                        adatai továbbra is megtekinthetők, a profil bármikor átváltható.
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+{% endif %}
+
 <script src="{{ url_for('static', filename='vendor/jquery/3.7.0/jquery-3.7.0.min.js') }}"></script>
 <script src="{{ url_for('static', filename='vendor/bootstrap/5.3.0/bootstrap.bundle.min.js') }}"></script>
 <script src="{{ url_for('static', filename='vendor/datatables/1.13.6/jquery.dataTables.min.js') }}"></script>
@@ -2463,6 +2567,7 @@
 <script src="{{ url_for('static', filename='vendor/datatables-responsive/2.5.0/responsive.bootstrap5.min.js') }}"></script>
 
 <script src="{{ url_for('static', filename='js/core.js') }}?v={{ app_version }}"></script>
+<script src="{{ url_for('static', filename='js/profil.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', filename='js/app-main.js') }}?v={{ app_version }}"></script>
 
 </body>

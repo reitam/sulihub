@@ -15,14 +15,14 @@ hibája esetén a képernyőképek artifactként feltöltődnek.
 
 ## Területek
 
-A `tests/` könyvtárban **55 csomag** van. A fő területek:
+A `tests/` könyvtárban **57 csomag** van. A fő területek:
 
 - **Szinkron és adatkezelés:** ütemező, részleges hiba/ntfy, napló, digest,
   adatvédelem, DB-séma bootstrap/őr, migráció, tanévkezelés, first seen.
 - **KRÉTA API:** API-kliens (fake HTTP), API-szinkron, csatolmányok, token-tár,
   tantárgy-szűrés, hiányzások/igazolások.
 - **Felület:** dashboard, mobil elrendezés, esemény-részletek, oszlopszélesség,
-  kereső, kalkulátor, statisztika, zsebpénz, nyomtatás.
+  kereső, kalkulátor, statisztika, zsebpénz, nyomtatás, profilválasztó.
 - **Export:** PDF órarend/riportkártya, Excel, CSV, ICS.
 - **Üzemeltetés:** deploy-konzisztencia, mentés/restore, élő füstteszt,
   adatminőség, teljesítmény, route-contract.

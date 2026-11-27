@@ -21,6 +21,16 @@ def index():
     config = load_config()
     global_enable_rewards = config.get("ENABLE_REWARDS", True)
 
+    # Profilválasztóhoz (Kaneo #169): csak az aktív diákok, config-sorrendben,
+    # név szerint deduplikálva. A lista hossza tetszőleges (2–10+).
+    profilok = []
+    for student in config.get("STUDENTS", []):
+        if not student.get("active", True):
+            continue
+        nev = str(student.get("diak_nev") or "").strip()
+        if nev and nev not in profilok:
+            profilok.append(nev)
+
     if not os.path.exists(DB_FILE):
         diakok, tipusok, tantargyak = [], [], []
     else:
@@ -59,6 +69,7 @@ def index():
         diakok=diakok, 
         tipusok=tipusok, 
         tantargyak=tantargyak,
+        profilok=profilok,
         global_enable_rewards=global_enable_rewards,
         app_version=get_app_version()
     )

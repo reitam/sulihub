@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| **Dokumentum verziója** | 1.30 |
-| **A rendszer verziója** | v2.8.0 |
-| **Utolsó frissítés** | 2026-11-27 |
+| **Dokumentum verziója** | 1.31 |
+| **A rendszer verziója** | v2.9.0 |
+| **Utolsó frissítés** | 2026-11-28 |
 
 ---
 
@@ -80,12 +80,13 @@ ezért az eseménylistán beállított típus/tantárgy szűrő **nem tud kiüre
 F5 nem szükséges.
 
 **Fejléc:** bal sarokban az **új SuliHub logó + név + verzióbadge**
-(112×52 px embléma, 2,1 rem név, a logó a fejléc hátterével összeolvadva); a jobb oldali
+(112×52 px embléma, 2,1 rem név, a logó a fejléc hátterével összeolvadva) és a
+**profilgomb** (monogramos avatar, szülői nézetben `fa-users` ikon); a jobb oldali
 sávban a **tanévválasztó**, a **szinkron
 státuszsáv** („Frissítve: tegnap 21:16 (kézi)”) és a **Frissítés** gomb. A technikai
 részletek (ütemező, időablak, következő futás, utolsó automatikus futás) koppintásra
 nyíló ablakban vannak. Asztalon a fejléc 87 px magas, gradiens háttérrel és finom
-árnyékkal; mobilon a brand felül, alatta a státusz, majd a tanév + Frissítés.
+árnyékkal; mobilon a brand és a profilgomb felül, alatta a státusz, majd a tanév + Frissítés.
 
 **Fülek:** semleges (sötétszürke) ikonok és feliratok; **csak az aktív fület** emeli ki a
 felület (kék szöveg/ikon + alsó kék vonal). A fülek semleges szürkék; csak az aktív fül kék.
@@ -94,11 +95,38 @@ felület (kék szöveg/ikon + alsó kék vonal). A fülek semleges szürkék; cs
 üzenetek* táblázat fejlécében a jobb szélen lévő fogantyúval (egérrel) állítható. Az
 átméretezés **nem változtatja meg a sorrendet** (a fogantyú kattintása nem rendez).
 
+### 2.3.1. Profilválasztó (ki vagy?)
+
+- A választható profilok a `config.json` **aktív `STUDENTS`** sorai, **config-sorrendben**,
+  `diak_nev` szerint deduplikálva, üres név nélkül; a lista hossza tetszőleges (2–10+).
+  Inaktív diák nem választható profilként, de az adatai a szülői nézetben elérhetők.
+- **2+ aktív diáknál** az első látogatáskor megjelenik a **„Ki használja a SuliHubot?”**
+  modál: responsive kártyarács (mobilon 1–2, asztalon 2 oszlop), görgethető modállal;
+  páratlan számú profilnál az utolsó, egyedül maradó kártya **középre igazítva**;
+  8+ profilnál névkereső. Alatta **„Szülői nézet – minden gyermek adata”** gomb.
+- A választás a böngészőben, a `localStorage["sulihubProfil"]` kulcsban tárolódik
+  (`{"v":1,"diak":"Név"}`); üres `diak` = szülői nézet, a kulcs hiánya = első látogatás.
+  A fejléc **avatar-gombjának** dropdownjából bármikor átváltható.
+- A profil **minden fül alap-szűrőjét** beállítja: Áttekintés, Ma, Események,
+  Hiányzások, Órarend, Naptár, Üzenetek, Statisztika és a riport. A fül-szűrők továbbra
+  is felülbírálhatók; ez **nem írja át** a tárolt profilt, reload után a profil az alap.
+- Az **üzenetek fül** szűrője csak profilváltáskor áll át; a `#filterDiak` változása
+  szándékosan nem nyúl hozzá (a fül-szűrő független marad).
+- A **globális kereső** a profilra szűkül; szülői nézetben minden gyerekre keres.
+  A `?diak=Név` deep link **ideiglenes** nézetet ad, a tárolt profilt nem írja át;
+  érvénytelen név esetén csendben a tárolt profil / szülői nézet érvényesül.
+- **Nem belépés és nem jogosultsági határ:** nincs jelszó/PIN/regisztráció; a testvérek
+  adatai bármikor megtekinthetők. A profil eszközönként tárolt kényelmi beállítás;
+  nincs több eszköz közti szinkron, és böngészőadat-törlés után újra kérdez.
+  A push/digest továbbra is **globális**, a profil nem szűri azokat.
+
 ### 2.4. Mobil használat (telefon)
 
 A felület **mobilra is optimalizált** (Redmi 12/13/14 méret, ~393 CSS px):
 
 - a fejléc egymás alá rendeződik, a frissítés gomb a tanévválasztó mellett marad,
+- a **profilgomb** a brand-sor jobb szélén van; a profilválasztó kártyái 1–2 oszlopban,
+  görgethető modálban jelennek meg, hosszú nevek tördeléssel,
 - a **szinkron állapota minden nézetben egyetlen karcsú sor** (🟢 „Frissítve: ma 21:33
  (kézi)”, futáskor pörgő ikon + „Szinkronizálás folyamatban…”, hiba esetén piros
  „Sikertelen frissítés”); a technikai részletek (ütemező BE/KI, időablak, intervallum,
@@ -564,7 +592,7 @@ A szinkron kizárólag a mobil API-t használja.
 | belépő + futásidejű mag | `app.py` (~1 100 sor): Flask app, auth, szinkron/ütemező/ntfy/napló, re-export a tesztekhez |
 | útvonalak (prefix nélküli blueprint-ek) | `views_pages`, `views_events`, `views_orarend`, `views_messages`, `views_absences`, `views_stats`, `views_rewards`, `views_search`, `kreta_exports` |
 | közös rétegek | `kreta_paths` (útvonalak), `kreta_db` (séma, meta, futásnapló), `kreta_settings` (config, verzió, színek), `views_common` (request-segédek) |
-| frontend | `templates/index.html` (váz + modálok), `static/js/core.js` (globális segédek), `static/js/app-main.js` (a `$(document).ready` blokk) |
+| frontend | `templates/index.html` (váz + modálok), `static/js/core.js` (globális segédek), `static/js/profil.js` (profilválasztó), `static/js/app-main.js` (a `$(document).ready` blokk) |
 | futásidejű adatok | `data/` (DB, config.json, napló, tokenek, csatolmányok) — lásd 9.2 |
 
 A `tests/test_routes_contract.py` a Flask-rule-okat, a `tools/api_snapshot.py` a válaszok szerkezetét ellenőrzi.
@@ -865,7 +893,7 @@ adatokat tartalmaz. **Nem** kerül a git repóba és a Docker image-be.
 | `REWARDS` | A 2.5. pont tarifái |
 | `KEYWORDS` | A feljegyzések kategorizálásához használt kulcsszavak |
 | `SCHEDULER` | `ENABLED`, `INTERVAL_MINUTES` (180), `START_HOUR` (6), `END_HOUR` (22), `STALE_ALERT_HOURS` (12) |
-| `STUDENTS[]` | Gyermekenként: név, iskolai azonosító, belépési adatok, aktív, üzenetek, zsebpénz |
+| `STUDENTS[]` | Gyermekenként: név, iskolai azonosító, belépési adatok, aktív, üzenetek, zsebpénz. Az **aktív** sorok adják a profilválasztót, config-sorrendben (2+ aktív diáknál jelenik meg). |
 | `CALENDAR` | Naptárbejegyzés: `TIMEZONE` (Europe/Budapest), `REMINDER_MINUTES` (30, 0 = nincs), `MESSAGE_DURATION_MINUTES` (30) |
 | `ORAREND_SZINEK` | Gyermekenkénti órarend-szín, pl. `{"Teszt Elek": "#0d6efd"}`; a felület „Színek” ablaka felülírja (app_meta) |
 | `AUTH` | Opcionális basic auth: `ENABLED`, `USERNAME`, `PASSWORD_HASH` (werkzeug `generate_password_hash`); a `PASSWORD` csak teszt/átmeneti |
@@ -965,6 +993,9 @@ A felület a fejléc választójában **mindig explicit** értéket küld. A `/a
  nem titkosít. Ha a config **meglévő, de olvashatatlan/érvénytelen**, a védett
  végpontok **503**-at adnak (fail-closed); hiányzó confignál az auth nincs beállítva.
 - **Személyes adatok:** gyermeknevek, jegyek, üzenetek. Ezek a saját szerveren maradnak.
+- **Profilválasztó:** kliensoldali kényelmi beállítás (`localStorage`), **nem**
+  hitelesítés és **nem** jogosultsági határ; a testvérek adatai bármikor átválthatók.
+  A push/digest továbbra is globális marad.
 - **AI:** nincs AI-funkció; a naptárbejegyzés/ICS a meglévő úton működik.
 - **Belépési adatok:** a `config.json`-ban; a fájl a data köteten van,
  a konténerben nem olvasható kívülről, és nem kerül verziókövetésbe.
@@ -1014,6 +1045,7 @@ Kreta/
 ├── docs/ # DOKUMENTACIO.md
 ├── templates/index.html # dashboard váza (modálok, fülek) — inline JS nélkül
 ├── static/js/core.js # globális frontend-segédek (avatar, státuszsáv, formázás)
+├── static/js/profil.js # profilválasztó (localStorage, fejléc, deep link)
 ├── static/js/app-main.js # a felület fő JS-e ($(document).ready blokk)
 ├── static/vendor/ # vendorolt frontend-függőségek (offline)
 ├── tests/ # automatikus tesztek + futtató
@@ -1055,6 +1087,8 @@ A telepítés lépései a README-ben.
 | Korlát | Hatás | Megjegyzés |
 |---|---|---|
 | Nincs felhasználói hitelesítés | belső hálózaton belül bárki eléri | tudatos kompromisszum |
+| Profil nincs eszközök között szinkronizálva | minden böngészőben külön kell kiválasztani | szándékos: nincs szerveroldali profil/auth; a `localStorage` törlése után újra kérdez |
+| Push/digest nem profilfüggő | minden gyermek adatait tartalmazhatja | a profil csak a felület szűrője |
 | Egy processzes ütemező | több worker esetén duplikálódna | Dockerben egy processz fut |
 | KRÉTA API-változás | az API végpontjai változhatnak | a kliens a mobil API-t használja |
 | Táboros hiányzás témája | az API nem ad rá témát (nincs órarendi elem) | a meglévő DB-érték megmarad; új táboros sornál üres |

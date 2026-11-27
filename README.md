@@ -148,6 +148,21 @@ a saját szerveren maradnak.
  napkártyákból áll (órák kék, határidők borostyán, vegyes lila színnel; páratlan számnál az
  utolsó kártya középre kerül); a havi nézet nincs.
 
+### 👤 Profilválasztó (ki vagy?)
+- Több aktív gyereknél (2–10+) az első látogatáskor felugrik a **„Ki használja a
+ SuliHubot?”** választó: kártyák a `config.json` aktív `STUDENTS` sorai szerint,
+ config-sorrendben; páratlan számnál az utolsó kártya középre igazítva; 8+ profilnál
+ névkereső segít.
+- A választás a böngészőben (`localStorage`) tárolódik; utána minden fül alapból a
+ saját gyereket mutatja. A fejléc avatarjával bármikor átváltható; a **„Szülői nézet”**
+ minden gyereket mutat.
+- A fül-szűrők továbbra is felülbírálhatók (a profil nem változik). Az üzenetek fül
+ szűrője csak profilváltáskor áll át.
+- A globális kereső a profilra szűkül; szülői nézetben mindenre keres. A `?diak=Név`
+ deep link ideiglenes nézetet ad, a tárolt profilt nem írja át.
+- **Nem belépés és nem jogosultsági határ:** nincs jelszó/PIN, a testvérek adatai
+ bármikor megtekinthetők; a profil csak kényelmi beállítás, eszközönként tárolva.
+
 ### 📊 Iskolai események
 - DataTables táblázat: szűrés gyermek, típus, tantárgy, aktív/lejárt, dátumtartomány szerint;
  gyorsszűrők (mai, tárgyhavi, előző havi, aktív), szabad szöveges keresés. A **szűrőpanel
@@ -488,7 +503,7 @@ Futásonként legfeljebb egy push megy ki. Az új adat push kikapcsolható:
 ├── kreta_playwright.py # szinkron futtató: séma + mentők + API-szolgáltatók
 ├── kreta_archive.py # zárt tanév ZIP-archívuma (JSON/CSV/Excel/PDF + checksum)
 ├── templates/index.html # Dashboard váza (Bootstrap + DataTables + FullCalendar)
-├── static/js/ # core.js + app-main.js (a felület JS-e)
+├── static/js/ # core.js + profil.js + app-main.js (a felület JS-e)
 ├── static/vendor/ # vendorolt függőségek (offline)
 ├── tests/ # automatikus tesztek + run_all.py
 ├── tools/ # api_snapshot, migrate_local_data, mobile_shot, backup_restore_check
@@ -555,11 +570,14 @@ curl http://127.0.0.1:8085/health
 ## 🔒 Biztonság
 
 - Belső hálózaton fut, **nincs bejelentkezés** a felülethez (tudatos kompromisszum).
+- A **profilválasztó** kliensoldali kényelmi beállítás (`localStorage`), nem
+ hitelesítés és nem jogosultsági határ; a testvérek adatai bármikor átválthatók.
+ A push/digest továbbra is globális (nem profilfüggő).
 - A `config.json` (jelszavak) és az adatbázis a data köteten, nem verziózott.
 - Az ntfy-re csak állapotinformáció megy; diáknév alapból nem. A topic neve „jelszóként"
  működik — használj hosszú, véletlen nevet.
-- Ha a hálózat kiterjed: basic auth vagy reverse proxy javasolt. A óta
- a meglévő, de hibás/olvashatatlan config esetén a védett végpontok 503-at adnak
+- Ha a hálózat kiterjed: basic auth vagy reverse proxy javasolt. A meglévő, de
+ hibás/olvashatatlan config esetén a védett végpontok 503-at adnak
  (fail-closed); hiányzó confignál az auth nincs beállítva.
 
 ---
