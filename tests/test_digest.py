@@ -60,8 +60,16 @@ def ok(condition, message):
 
 
 TODAY = date.today()
+# A digest a hétvégén az üres napot kihagyja (Kaneo #133); a teszt legyen
+# dátumfüggetlen, ezért hétvégén a következő hétköznapra állítjuk.
+while TODAY.weekday() >= 5:
+    TODAY += timedelta(days=1)
 HOLNAP = TODAY + timedelta(days=1)
 TEGNAP = TODAY - timedelta(days=1)
+
+# A manuális digest az app._now()-ját használja; a teszt napjához igazítjuk,
+# hogy hétvégén se csússzon el a dátum.
+app._now = lambda: datetime(TODAY.year, TODAY.month, TODAY.day, 12, 0)
 
 
 def hu(d):
