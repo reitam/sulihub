@@ -261,7 +261,7 @@ def init_db():
             cursor.execute("ALTER TABLE esemenyek ADD COLUMN suly_szazalek INTEGER")
         except Exception:
             pass
-    # A KRÉTA-rekord stabil azonosítója (#172): a módosított határidő így a
+    # A KRÉTA-rekord stabil azonosítója (#170): a módosított határidő így a
     # meglévő sort frissíti, nem hoz létre másodikat.
     if "kreta_id" not in es_columns:
         try:
@@ -1106,7 +1106,7 @@ def _raise_if_blocked(result: dict, label: str) -> None:
 # A KRÉTA-ból frissülő (nem teljes cserés) eseménytípusok. Ezeknél a KRÉTA
 # rekord-azonosítója (`Uid` -> `kreta_id`) dönti el, hogy új sor kell-e, vagy a
 # meglévő frissül (pl. a tanár áthelyezi a dolgozatot) — és a KRÉTA-ból eltűnt
-# sorok az API-ablakon belül törlődnek (#172).
+# sorok az API-ablakon belül törlődnek (#170).
 SYNCED_EVENT_TYPES = ("Házi feladat", "Bejelentett számonkérés")
 
 # A futás közben FRISSÍTETT sorok tartalom-kulcsai (diákonként). Az „új adat”
@@ -1125,7 +1125,7 @@ def _event_legacy_key(row) -> str:
 
 
 def get_event_id_maps(diak_nev, tipus):
-    """`(kreta_id -> id, tartalom-kulcs -> id, id -> (kreta_id, kulcs))` (#172).
+    """`(kreta_id -> id, tartalom-kulcs -> id, id -> (kreta_id, kulcs))` (#170).
 
     A tartalom-kulcs térképbe csak a **KRÉTA-azonosító nélküli** (korábbi)
     sorok kerülnek: az első szinkron visszaköti rájuk a `kreta_id`-t, így nem
@@ -1309,7 +1309,7 @@ def _remove_stale_events(cursor, diak_nev, tipus, kept, window, result) -> None:
     Csak a lekérési ablakon belüli sorokat érinti, a két szél 1 nappal beljebb
     húzva (a szeletelés/UTC-határ miatt), és csak akkor töröl, ha a bennmaradó
     sorok aránya nem esik a `KRETA_SYNC_MIN_RATIO` küszöb alá — így egy csonka
-    API-válasz nem törli a valódi sorokat (#172).
+    API-válasz nem törli a valódi sorokat (#170).
     """
     if not kept or not window:
         return
@@ -1365,7 +1365,7 @@ def save_esemenyek_by_type(diak_nev, esemenyek, completed_set, tipusok, window=N
     - `Értékelés` / `Feljegyzés`: teljes csere (a KRÉTA-ból eltűnt sor törlődik);
     - `Házi feladat` / `Bejelentett számonkérés`: a KRÉTA-rekord azonosítója
       (`kreta_id`) alapján **frissítés vagy beszúrás** (a korábbi `kesz` jelölés
-      megmarad), majd a KRÉTA-ból eltűnt, ablakon belüli sorok törlése (#172).
+      megmarad), majd a KRÉTA-ból eltűnt, ablakon belüli sorok törlése (#170).
 
     Csak a `tipusok` listában szereplő sorok íródnak ki — így a hívó pontosan
     szabályozza, mely típusok cserélődnek az adott mentésben.
@@ -1434,7 +1434,7 @@ def save_esemenyek_by_type(diak_nev, esemenyek, completed_set, tipusok, window=N
                 for rid in del_ids:
                     cursor.execute("DELETE FROM esemenyek WHERE id = ?", (rid,))
             # A KRÉTA-azonosítóval rendelkező típusoknál a meglévő sorok térképe
-            # dönti el, hogy frissítés vagy beszúrás történik (#172).
+            # dönti el, hogy frissítés vagy beszúrás történik (#170).
             id_maps = get_event_id_maps(diak_nev, tipus) if tipus in SYNCED_EVENT_TYPES else None
             kept = set() if id_maps is not None else None
             for e in rows:
@@ -1719,7 +1719,7 @@ def _finalize_student_counts(diak_nev, before_event_keys):
     """Az új események/számlálók lezárása a diák futásának végén.
 
     A futás közben **frissített** sorok (pl. áthelyezett dolgozat) nem számítanak
-    új eseménynek — különben a szülő téves „új adat” push-t kapna (#172).
+    új eseménynek — különben a szülő téves „új adat” push-t kapna (#170).
     """
     after_keys = get_event_key_set(diak_nev) - UPDATED_EVENT_KEYS.pop(diak_nev, set())
     NEW_EVENT_COUNTS[diak_nev] = diff_event_counts(before_event_keys, after_keys)

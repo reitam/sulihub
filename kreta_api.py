@@ -921,7 +921,7 @@ def normalize_homework(item: dict) -> dict:
         "esemeny_tipus": "Házi feladat",
         # A KRÉTA-rekord stabil azonosítója: ezzel ismeri fel a szinkron, hogy a
         # tanár ugyanazt a házit módosította (pl. új határidő), és nem szúr be
-        # második sort (#172).
+        # második sort (#170).
         "kreta_id": _text(item.get("Uid")),
         "tantargy": _text(item.get("TantargyNeve")) or _nev(item.get("Tantargy")),
         "ertekelo": _text(item.get("RogzitoTanarNeve")),
@@ -935,7 +935,7 @@ def normalize_test(item: dict) -> dict:
     return {
         "esemeny_tipus": "Bejelentett számonkérés",
         # A KRÉTA-rekord stabil azonosítója (lásd a házi feladatnál): a módosított
-        # határidő a meglévő sort frissíti, nem hoz létre újat (#172).
+        # határidő a meglévő sort frissíti, nem hoz létre újat (#170).
         "kreta_id": _text(item.get("Uid")),
         "tantargy": _text(item.get("TantargyNeve")) or _nev(item.get("Tantargy")),
         "ertekelo": _text(item.get("RogzitoTanarNeve")),

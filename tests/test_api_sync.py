@@ -752,7 +752,7 @@ kept = next((h for h in hazi_first if h[1] == "2026. 09. 14."), None)
 new = next((h for h in hazi_first if h[1] == "2026. 09. 21."), None)
 ok(kept and kept[4] == 1, f"a kézzel késznek jelölt házi kesz=1 maradt: {kept}")
 ok(kept and kept[3] == "API szöveg",
-   f"a házi szövege a KRÉTA-ból frissül (#172, a kesz megmarad): {kept}")
+   f"a házi szövege a KRÉTA-ból frissül (#170, a kesz megmarad): {kept}")
 ok(new and new[4] == 0, "az új házi kesz=0")
 ok(new and new[3] == "Új házi", "az új házi szövege az API-ból jön")
 ok(payload.get("hazi_second") == hazi_first, "ismételt futás nem duplikál házit")

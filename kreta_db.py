@@ -206,7 +206,7 @@ def _migracio_6(conn):
 
 
 def _migracio_7(conn):
-    """v7: a KRÉTA-rekord azonosítója az eseményeken (#172) — idempotens.
+    """v7: a KRÉTA-rekord azonosítója az eseményeken (#170) — idempotens.
 
     A házi feladat és a bejelentett számonkérés eddig tartalom-kulcs alapján
     azonosítódott, ezért a tanár által módosított határidő **új** rekordnak

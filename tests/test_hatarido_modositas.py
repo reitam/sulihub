@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-#172 teszt: a tanár által módosított (áthelyezett) határidő nem duplikálja a sort.
+#170 teszt: a tanár által módosított (áthelyezett) határidő nem duplikálja a sort.
 
 1) ugyanaz a KRÉTA `Uid` + új határidő → a meglévő sor **frissül** (id, kesz,
    letrehozva marad), nem keletkezik második sor;
