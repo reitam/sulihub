@@ -217,6 +217,29 @@ k._finalize_student_counts("UjAdat", before)
 ok(k.NEW_EVENT_COUNTS.get("UjAdat", {}).get("Bejelentett számonkérés") == 1,
    f"az igazán új dolgozat 1-ként számol: {k.NEW_EVENT_COUNTS.get('UjAdat')}")
 
+print("\n9) Két azonos kulcsú (ugyanaznap feladott) házi — mindkettő visszakötődik")
+conn = sqlite3.connect(k.DB_FILE)
+for szoveg in ("Első házi", "Második házi"):
+    conn.execute(
+        "INSERT INTO esemenyek (diak_nev, esemeny_tipus, tantargy, bej_datum, hatarido, tema,"
+        " tartalom, kesz, letrehozva) VALUES (?,?,?,?,?,?,?,0,?)",
+        ("Dupla", "Házi feladat", "irodalom", "2026. 11. 30.", "2026. 12. 02.",
+         "", szoveg, "2026-11-30 00:00:00"))
+conn.commit()
+elotte = conn.execute("SELECT id, tartalom FROM esemenyek WHERE diak_nev='Dupla'"
+                      " ORDER BY id").fetchall()
+conn.close()
+r9 = k.save_esemenyek_by_type("Dupla", [
+    hazi("D1", "2026-12-01T23:00:00Z", szoveg="Első házi"),
+    hazi("D2", "2026-12-01T23:00:00Z", szoveg="Második házi"),
+], set(), ["Házi feladat"], window=W_HAZI)
+utana = db("SELECT id, tartalom, kreta_id FROM esemenyek WHERE diak_nev='Dupla' ORDER BY id")
+ok(len(utana) == 2, f"2 sor maradt: {len(utana)}")
+ok([x[0] for x in utana] == [x[0] for x in elotte], f"mindkét sor ID-ja megmaradt: {utana}")
+ok(sorted(str(x[2]) for x in utana) == ["D1", "D2"], f"mindkét kreta_id visszakötve: {utana}")
+ok(r9.get("saved") == 0 and r9.get("updated") == 2 and not r9.get("removed"),
+   f"frissítés, nem beszúrás: {r9}")
+
 print("\n" + "=" * 60)
 if _hibak:
     print(f"BUKOTT ({len(_hibak)} hiba)")

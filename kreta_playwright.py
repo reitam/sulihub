@@ -1125,13 +1125,15 @@ def _event_legacy_key(row) -> str:
 
 
 def get_event_id_maps(diak_nev, tipus):
-    """`(kreta_id -> id, tartalom-kulcs -> id, id -> (kreta_id, kulcs))` (#170).
+    """`(kreta_id -> id, tartalom-kulcs -> [id], id -> (kreta_id, kulcs))` (#170).
 
     A tartalom-kulcs térképbe csak a **KRÉTA-azonosító nélküli** (korábbi)
     sorok kerülnek: az első szinkron visszaköti rájuk a `kreta_id`-t, így nem
-    keletkezik duplikátum a bevezetéskor. Egyenlő kulcsnál az első sor nyer
-    (a többi duplikátum a takarításban törlődik). A harmadik térkép a
-    változatlan sorok felismeréséhez kell (fölösleges írás nélkül).
+    keletkezik duplikátum a bevezetéskor. Egy kulcshoz több sor is tartozhat
+    (pl. ugyanaznap feladott két házi ugyanarra a határidőre) — ilyenkor a
+    beérkező sorok sorrendben fogyasztják a listát, a maradék a takarításban
+    törlődik. A harmadik térkép a változatlan sorok felismeréséhez kell
+    (fölösleges írás nélkül).
     """
     conn = sqlite3.connect(DB_FILE)
     cursor = conn.cursor()
@@ -1149,7 +1151,8 @@ def get_event_id_maps(diak_nev, tipus):
                 by_id[kreta_id] = rid
             else:
                 by_key.setdefault(_legacy_event_key(
-                    adat.get("tantargy"), adat.get("bej_datum"), adat.get("hatarido")), rid)
+                    adat.get("tantargy"), adat.get("bej_datum"), adat.get("hatarido")),
+                    []).append(rid)
     except sqlite3.Error as ex:
         log(f"  [DB hiba - esemény ID-k]: {ex}")
     finally:
@@ -1190,9 +1193,12 @@ def _insert_esemeny(cursor, diak_nev, e, completed_set, existing_hazi, existing_
         if kreta_id and kreta_id in by_id:
             cel = by_id[kreta_id]          # ugyanaz a KRÉTA-rekord -> frissítés
             valtozatlan = current.get(cel) == (kreta_id, _event_key_from_mapping(e))
-        elif legacy_key in by_key:
-            cel = by_key.pop(legacy_key)   # korábbi sor visszakötése (első futás)
+        elif by_key.get(legacy_key):
+            cel = by_key[legacy_key].pop(0)  # korábbi sor visszakötése (első futás)
+            if not by_key[legacy_key]:
+                del by_key[legacy_key]
             by_id[kreta_id] = cel
+            valtozatlan = False
 
     if cel is not None:
         if kept is not None:
