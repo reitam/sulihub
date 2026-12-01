@@ -61,17 +61,34 @@
         /* Profilválasztó (Kaneo #169) */
         .app-profile { display: flex; align-items: center; flex: 0 0 auto; }
         .app-profile-btn {
-            width: 44px; height: 44px; padding: 0; border-radius: 50%;
+            height: 44px; padding: 0 .55rem 0 .3rem; border-radius: 999px;
             border: 1px solid #dbe6f5; background: #fff;
-            display: inline-flex; align-items: center; justify-content: center;
+            display: inline-flex; align-items: center; gap: .4rem;
             box-shadow: 0 1px 3px rgba(13, 110, 253, .08);
         }
         .app-profile-btn:hover, .app-profile-btn:focus {
             background: #f4f8ff; border-color: #bcd3f5;
         }
-        .app-profile-btn::after { display: none; }
-        .app-profile-btn .avatar { width: 34px; height: 34px; font-size: .78rem; }
+        /* A dropdown-nyíl látszik: jelzi, hogy ez egy menü (#169) */
+        .app-profile-btn::after { margin-left: .05rem; color: #64748b; }
+        .app-profile-btn .avatar { width: 34px; height: 34px; font-size: .78rem; flex: 0 0 auto; }
         .app-profile-btn .fa-users { color: #1d4ed8; font-size: 1rem; }
+        .app-profile-nev {
+            max-width: 11rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+            font-size: .85rem; font-weight: 600; color: #334155; line-height: 1;
+        }
+        /* A név széles kijelzőn és a kétsoros (tablet) fejlécben elfér; a szűk
+           egysoros sávban (1200–1360 px) és mobilon csak avatar + nyíl marad (#169). */
+        @media (max-width: 1359.98px) and (min-width: 1200px) {
+            .app-profile-nev { display: none; }
+            .app-header { gap: .65rem; }
+        }
+        @media (max-width: 767.98px) {
+            .app-profile-nev { display: none; }
+        }
+        @media (max-width: 991.98px) {
+            .app-profile-btn { padding: 0 .45rem 0 .3rem; gap: .3rem; }
+        }
         .profil-menu { min-width: 250px; max-height: min(60vh, 430px); overflow-y: auto; }
         .profil-menu .profil-menu-item { display: flex; align-items: center; gap: .55rem; }
         .profil-menu .profil-menu-item .text-truncate { flex: 1 1 auto; min-width: 0; }
@@ -96,11 +113,13 @@
         .profil-kartya-nev { font-weight: 600; overflow-wrap: anywhere; }
         .profil-szuro { margin-bottom: .7rem; }
         .profil-note { font-size: .78rem; color: #6c757d; }
+        .profil-note-valtas { color: #334155; font-weight: 500; }
+        .profil-note-valtas strong { font-weight: 700; }
         .app-right { display: flex; align-items: center; gap: .45rem; margin-left: auto; min-width: 0; }
         .app-scheduler { width: 100%; max-width: 380px; min-width: 200px; flex: 1 1 auto; }
         /* A profilgomb miatt 1400 px alatt kicsit tömörebb a szinkron-sáv, hogy ne csorduljon túl. */
         @media (max-width: 1399.98px) {
-            .app-scheduler { max-width: 320px; min-width: 170px; }
+            .app-scheduler { max-width: 320px; min-width: 160px; }
         }
         /* Tableten a fejléc két sorba tördel, hogy a profilgomb mellett se csorduljon túl. */
         @media (min-width: 768px) and (max-width: 1199.98px) {
@@ -1057,6 +1076,7 @@
                     data-bs-toggle="dropdown" aria-expanded="false"
                     title="Profil kiválasztása" aria-label="Profil kiválasztása">
                 <span id="profilAvatar" aria-hidden="true"><i class="fa-solid fa-users"></i></span>
+                <span class="app-profile-nev" id="profilNev"></span>
             </button>
             <ul class="dropdown-menu dropdown-menu-end profil-menu" id="profilMenu"
                 aria-labelledby="profilKapcsoloBtn"></ul>
@@ -2549,9 +2569,14 @@
                     <button type="button" class="btn btn-outline-secondary w-100 mt-3" id="profilSzuloi">
                         <i class="fa-solid fa-users me-2"></i>Szülői nézet – minden gyermek adata
                     </button>
-                    <p class="profil-note mt-3 mb-0">
+                    <p class="profil-note profil-note-valtas mt-3 mb-0">
+                        <i class="fa-solid fa-right-left me-1" aria-hidden="true"></i>
+                        A profilt a <strong>fejléc jobb felső sarkában lévő avatarra</strong>
+                        kattintva válthatod át (a gyermek nevével és egy nyíllal jelölt gomb).
+                    </p>
+                    <p class="profil-note mt-1 mb-0">
                         Ez csak a kezdőnézetet állítja be. Nem belépés, nincs jelszó/PIN; a testvérek
-                        adatai továbbra is megtekinthetők, a profil bármikor átváltható.
+                        adatai továbbra is megtekinthetők.
                     </p>
                 </div>
             </div>

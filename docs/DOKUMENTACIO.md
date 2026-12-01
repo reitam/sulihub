@@ -106,7 +106,10 @@ felület (kék szöveg/ikon + alsó kék vonal). A fülek semleges szürkék; cs
   8+ profilnál névkereső. Alatta **„Szülői nézet – minden gyermek adata”** gomb.
 - A választás a böngészőben, a `localStorage["sulihubProfil"]` kulcsban tárolódik
   (`{"v":1,"diak":"Név"}`); üres `diak` = szülői nézet, a kulcs hiánya = első látogatás.
-  A fejléc **avatar-gombjának** dropdownjából bármikor átváltható.
+  A fejléc **avatar-gombjának** dropdownjából bármikor átváltható. A gomb a kiválasztott
+  profil **nevét is mutatja** és **dropdown-nyilat** kap (széles kijelzőn: avatar + név + nyíl,
+  **1360 px alatt** csak avatar + nyíl, hogy a fejléc ne csorduljon túl); a modál alján
+  külön sor mondja meg, hol található a váltás.
 - A profil **minden fül alap-szűrőjét** beállítja: Áttekintés, Ma, Események,
   Hiányzások, Órarend, Naptár, Üzenetek, Statisztika és a riport. A fül-szűrők továbbra
   is felülbírálhatók; ez **nem írja át** a tárolt profilt, reload után a profil az alap.

@@ -90,6 +90,12 @@
         if ($av.length) {
             $av.html(aktiv ? avatarHtml(aktiv) : '<i class="fa-solid fa-users"></i>');
         }
+        // A fejléc-gombon a kiválasztott profil neve is látszik (#169), hogy
+        // egyértelmű legyen, hol lehet váltani; mobilon a CSS elrejti.
+        const nevEl = document.getElementById('profilNev');
+        if (nevEl) {
+            nevEl.textContent = aktiv || 'Szülői nézet';
+        }
         const btn = document.getElementById('profilKapcsoloBtn');
         if (btn) {
             const szoveg = aktiv ? ('Profil: ' + aktiv + ' – váltás')

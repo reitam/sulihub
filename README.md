@@ -154,8 +154,9 @@ a saját szerveren maradnak.
  config-sorrendben; páratlan számnál az utolsó kártya középre igazítva; 8+ profilnál
  névkereső segít.
 - A választás a böngészőben (`localStorage`) tárolódik; utána minden fül alapból a
- saját gyereket mutatja. A fejléc avatarjával bármikor átváltható; a **„Szülői nézet”**
- minden gyereket mutat.
+ saját gyereket mutatja. A **fejléc jobb felső sarkában lévő profilgomb** (avatar + a
+ gyermek neve + nyíl) dropdownjából bármikor átváltható; a **„Szülői nézet”**
+ minden gyereket mutat. A választó modál alján külön sor mondja meg, hol a váltás.
 - A fül-szűrők továbbra is felülbírálhatók (a profil nem változik). Az üzenetek fül
  szűrője csak profilváltáskor áll át.
 - A globális kereső a profilra szűkül; szülői nézetben mindenre keres. A `?diak=Név`

@@ -146,6 +146,12 @@ try:
             kartya = await page.evaluate(
                 "() => document.querySelectorAll('#profilKartyak .profil-kartya').length")
             ok(kartya == 10, f"10 profilkártya jelenik meg ({kartya})")
+            hint = await page.evaluate("""() => {
+                const h = document.querySelector('.profil-note-valtas');
+                return {szoveg: h ? h.innerText : '', lathato: !!(h && h.offsetParent !== null)};
+            }""")
+            ok(hint["lathato"] and "fejléc" in hint["szoveg"] and "avatar" in hint["szoveg"],
+               f"a modal megmondja, hol lehet váltani (#169): {hint}")
             ok(await page.is_visible("#profilSzuro"), "8+ profilnál a szűrőmező látszik")
             await page.fill("#profilSzuro", "Tizedik")
             await page.wait_for_timeout(200)
@@ -186,6 +192,9 @@ try:
                and allapot["reward"] == "Első Gyerek" and allapot["riport"] == "Első Gyerek"
                and allapot["hianyzas"] == "Első Gyerek", f"minden alap-szűrő beáll: {allapot}")
             ok(allapot["body"] == "Első Gyerek", "a body data-profil beáll")
+            nev = await page.evaluate(
+                "() => (document.getElementById('profilNev') || {}).innerText || ''")
+            ok(nev == "Első Gyerek", f"a fejléc-gombon látszik a profil neve (#169): {nev!r}")
             tarolt = await page.evaluate(
                 "() => JSON.parse(localStorage.getItem('sulihubProfil')).diak")
             ok(tarolt == "Első Gyerek", f"a választás localStorage-ban van ({tarolt})")
@@ -210,6 +219,9 @@ try:
             ok(allapot["filter"] == "" and allapot["uzenet"] == ""
                and allapot["body"] == "" and not allapot["modal"],
                f"szülői nézet: minden szűrő üres, nincs picker: {allapot}")
+            nev = await page.evaluate(
+                "() => (document.getElementById('profilNev') || {}).innerText || ''")
+            ok(nev == "Szülői nézet", f"a fejléc-gombon a szülői nézet neve: {nev!r}")
             ok(await page.evaluate(
                 "() => document.querySelectorAll('#dashboardDiakCards .col').length") >= 10,
                "szülői nézetben a dashboard minden gyereket mutat")
@@ -292,6 +304,7 @@ try:
             sw = await page.evaluate("document.documentElement.scrollWidth")
             ok(sw <= 393, f"mobilon nincs vízszintes túlcsordulás ({sw} px)")
             ok(await page.is_visible("#profilKapcsoloBtn"), "mobilon látszik a profilgomb")
+            ok(await page.is_hidden("#profilNev"), "mobilon a név rejtve (csak avatar + nyíl)")
             await page.click("#profilKapcsoloBtn")
             await page.wait_for_timeout(300)
             await page.click("#profilValasztas")
@@ -312,11 +325,37 @@ try:
             await page.wait_for_timeout(1500)
             fejlec = await page.evaluate("""() => {
                 const h = document.querySelector('.app-header');
+                const nev = document.getElementById('profilNev');
                 return {sw: h.scrollWidth, cw: h.clientWidth,
-                        gomb: !!document.getElementById('profilKapcsoloBtn')};
+                        gomb: !!document.getElementById('profilKapcsoloBtn'),
+                        nev: nev ? nev.innerText : '',
+                        nevLathato: !!(nev && nev.offsetParent !== null)};
             }""")
             ok(fejlec["gomb"] and fejlec["sw"] <= fejlec["cw"],
                f"1200 px-en a fejléc nem csordul túl: {fejlec}")
+            ok(not fejlec["nevLathato"],
+               f"1200 px-en a név rejtve (avatar + nyíl), hogy elférjen: {fejlec}")
+            await ctx.close()
+
+            # 9b) 1440 px: széles kijelzőn a profil neve is látszik a fejlécben
+            ctx = await b.new_context(viewport={"width": 1440, "height": 900})
+            await ctx.add_init_script(
+                "localStorage.setItem('sulihubProfil', JSON.stringify({v:1,diak:'Első Gyerek'}))")
+            page = await ctx.new_page()
+            await page.goto(base, wait_until="domcontentloaded", timeout=60000)
+            await page.wait_for_timeout(1500)
+            fejlec = await page.evaluate("""() => {
+                const h = document.querySelector('.app-header');
+                const nev = document.getElementById('profilNev');
+                return {sw: h.scrollWidth, cw: h.clientWidth,
+                        gomb: !!document.getElementById('profilKapcsoloBtn'),
+                        nev: nev ? nev.innerText : '',
+                        nevLathato: !!(nev && nev.offsetParent !== null)};
+            }""")
+            ok(fejlec["gomb"] and fejlec["sw"] <= fejlec["cw"],
+               f"1440 px-en a fejléc nem csordul túl: {fejlec}")
+            ok(fejlec["nevLathato"] and fejlec["nev"] == "Első Gyerek",
+               f"1440 px-en a profil neve is látszik: {fejlec}")
             await ctx.close()
 
             await b.close()
