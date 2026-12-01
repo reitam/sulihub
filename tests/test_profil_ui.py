@@ -195,6 +195,26 @@ try:
             nev = await page.evaluate(
                 "() => (document.getElementById('profilNev') || {}).innerText || ''")
             ok(nev == "Első Gyerek", f"a fejléc-gombon látszik a profil neve (#169): {nev!r}")
+            zar = await page.evaluate("""() => {
+                const ids = ['filterDiak', 'hianyzasFilterDiak', 'orarendFilterDiak',
+                             'naptarFilterDiak', 'uzenetFilterDiak', 'rewardFilterDiak',
+                             'riportDiak'];
+                const selects = ids.map(id => document.getElementById(id)).filter(Boolean);
+                const chipek = (sel) => [...document.querySelectorAll(sel + ' .chip-diak')]
+                    .filter(e => !e.classList.contains('d-none')).map(e => e.dataset.diak);
+                return {
+                    selects: selects.length,
+                    zarolt: selects.filter(e => e.disabled).length,
+                    dashboard: chipek('#dashboardDiakChips'),
+                    ma: chipek('#maDiakChips'),
+                    esemenyek: chipek('#filterDiakChips')
+                };
+            }""")
+            ok(zar["selects"] == 7 and zar["zarolt"] == 7,
+               f"gyerek-profilnál minden gyermek-választó letiltva ({zar['zarolt']}/{zar['selects']})")
+            ok(zar["dashboard"] == ["Első Gyerek"] and zar["ma"] == ["Első Gyerek"]
+               and zar["esemenyek"] == ["Első Gyerek"],
+               f"csak a saját gyermek chipje látszik: {zar}")
             tarolt = await page.evaluate(
                 "() => JSON.parse(localStorage.getItem('sulihubProfil')).diak")
             ok(tarolt == "Első Gyerek", f"a választás localStorage-ban van ({tarolt})")
@@ -222,6 +242,26 @@ try:
             nev = await page.evaluate(
                 "() => (document.getElementById('profilNev') || {}).innerText || ''")
             ok(nev == "Szülői nézet", f"a fejléc-gombon a szülői nézet neve: {nev!r}")
+            zar = await page.evaluate("""() => {
+                const ids = ['filterDiak', 'hianyzasFilterDiak', 'orarendFilterDiak',
+                             'naptarFilterDiak', 'uzenetFilterDiak', 'rewardFilterDiak',
+                             'riportDiak'];
+                const selects = ids.map(id => document.getElementById(id)).filter(Boolean);
+                const sor = document.getElementById('dashboardDiakChips');
+                const osszes = [...sor.querySelectorAll('.chip-diak')];
+                const lathato = osszes.filter(e => !e.classList.contains('d-none'));
+                return {
+                    selects: selects.length,
+                    zarolt: selects.filter(e => e.disabled).length,
+                    osszes: osszes.length,
+                    lathato: lathato.map(e => e.dataset.diak)
+                };
+            }""")
+            ok(zar["zarolt"] == 0,
+               f"szülői nézetben a gyermek-választók aktívak ({zar['zarolt']}/{zar['selects']})")
+            ok(len(zar["lathato"]) == zar["osszes"] and zar["osszes"] > 2
+               and "" in zar["lathato"] and "Első Gyerek" in zar["lathato"],
+               f"szülői nézetben minden chip látszik (a „Mind” is): {zar['lathato']}")
             ok(await page.evaluate(
                 "() => document.querySelectorAll('#dashboardDiakCards .col').length") >= 10,
                "szülői nézetben a dashboard minden gyereket mutat")
@@ -235,7 +275,8 @@ try:
             ok(allapot["filter"] == "Második Gyerek" and allapot["body"] == "Második Gyerek",
                "a fejléc-dropdownból másik gyerekre váltás működik")
 
-            # 5) Fül-szűrő felülbírálás: a profil nem változik, reload visszaáll
+            # 5) A fül-szűrő programozottan felülbírálható (a felület letiltja),
+            #    a tárolt profil nem változik, reload visszaáll
             await page.evaluate("""() => {
                 const el = document.getElementById('filterDiak');
                 el.value = 'Harmadik Gyerek';
@@ -244,13 +285,18 @@ try:
             await page.wait_for_timeout(800)
             allapot = await profil_allapot(page)
             ok(allapot["filter"] == "Harmadik Gyerek" and allapot["body"] == "Második Gyerek",
-               "a fül-szűrő felülbírálja a nézetet, de a profil marad")
+               "a letiltott fül-szűrő programozottan átáll, de a profil marad")
             await page.reload(wait_until="domcontentloaded")
             await page.wait_for_timeout(1500)
             allapot = await profil_allapot(page)
             ok(allapot["filter"] == "Második Gyerek", "reload után a profil az alap")
 
-            # 6) Deep link: ideiglenes nézet, a tárolt profilt nem írja át
+            # 6) Deep link: szülői nézetben ideiglenes nézet; gyerek-profilnál nem
+            #    nyithat más gyerekre (#169)
+            await page.click("#profilKapcsoloBtn")
+            await page.wait_for_timeout(300)
+            await page.click('#profilMenu .profil-menu-item[data-diak=""]')
+            await page.wait_for_timeout(1200)
             await page.goto(base + "/?diak=" + quote("Harmadik Gyerek"),
                             wait_until="domcontentloaded")
             await page.wait_for_timeout(1500)
@@ -258,12 +304,27 @@ try:
             tarolt = await page.evaluate(
                 "() => JSON.parse(localStorage.getItem('sulihubProfil')).diak")
             ok(allapot["filter"] == "Harmadik Gyerek" and allapot["body"] == "Harmadik Gyerek",
-               "a ?diak= ideiglenes nézetet ad")
-            ok(tarolt == "Második Gyerek", f"a deep link nem írja át a tárolt profilt ({tarolt})")
+               "szülői nézetben a ?diak= ideiglenes nézetet ad")
+            ok(tarolt == "", f"a deep link nem írja át a tárolt profilt ({tarolt!r})")
+            # Gyerek-profilnál a deep link nem nyit más gyereket.
+            await page.goto(base, wait_until="domcontentloaded")
+            await page.wait_for_timeout(1200)
+            await page.click("#profilKapcsoloBtn")
+            await page.wait_for_timeout(300)
+            await page.click('#profilMenu .profil-menu-item[data-diak="Második Gyerek"]')
+            await page.wait_for_timeout(1200)
+            await page.goto(base + "/?diak=" + quote("Harmadik Gyerek"),
+                            wait_until="domcontentloaded")
+            await page.wait_for_timeout(1500)
+            allapot = await profil_allapot(page)
+            url = await page.evaluate("() => location.search")
+            ok(allapot["filter"] == "Második Gyerek" and allapot["body"] == "Második Gyerek",
+               f"gyerek-profilnál a ?diak= más gyereket NEM nyit meg: {allapot}")
+            ok("diak=" not in url, f"a más gyerekre mutató paramétert eldobja: {url!r}")
             await page.goto(base, wait_until="domcontentloaded")
             await page.wait_for_timeout(1500)
             allapot = await profil_allapot(page)
-            ok(allapot["filter"] == "Második Gyerek", "paraméter nélkül visszaáll a profil")
+            ok(allapot["filter"] == "Második Gyerek", "paraméter nélkül a profil az alap")
 
             # 7) Kereső: profilra szűkül, szülői nézetben globális
             await page.click("#btnKereses")
@@ -334,7 +395,7 @@ try:
             ok(fejlec["gomb"] and fejlec["sw"] <= fejlec["cw"],
                f"1200 px-en a fejléc nem csordul túl: {fejlec}")
             ok(not fejlec["nevLathato"],
-               f"1200 px-en a név rejtve (avatar + nyíl), hogy elférjen: {fejlec}")
+               f"1200 px-en a név rejtve (avatar + nyíl), hogy a fejléc egysoros maradjon: {fejlec}")
             await ctx.close()
 
             # 9b) 1440 px: széles kijelzőn a profil neve is látszik a fejlécben

@@ -111,13 +111,20 @@ felület (kék szöveg/ikon + alsó kék vonal). A fülek semleges szürkék; cs
   **1360 px alatt** csak avatar + nyíl, hogy a fejléc ne csorduljon túl); a modál alján
   külön sor mondja meg, hol található a váltás.
 - A profil **minden fül alap-szűrőjét** beállítja: Áttekintés, Ma, Események,
-  Hiányzások, Órarend, Naptár, Üzenetek, Statisztika és a riport. A fül-szűrők továbbra
-  is felülbírálhatók; ez **nem írja át** a tárolt profilt, reload után a profil az alap.
+  Hiányzások, Órarend, Naptár, Üzenetek, Statisztika és a riport. **Szülői nézetben**
+  a fül-szűrők szabadon felülbírálhatók (ez nem írja át a tárolt profilt, reload után
+  a profil az alap). **Gyerek-profilnál a gyermek-választók zárolva vannak:** a hét
+  legördülő (`filterDiak`, hiányzás, órarend, naptár, üzenetek, statisztika, riport)
+  **letiltva**, a chip-sorokban (Áttekintés, Ma, Események) **csak a saját gyermek
+  chipje látszik** — így a gyermek nem tud más adataira átváltani. (Ez kényelmi
+  zárolás, nem biztonsági határ: a profiltárhely törölhető a böngészőből.)
 - Az **üzenetek fül** szűrője csak profilváltáskor áll át; a `#filterDiak` változása
   szándékosan nem nyúl hozzá (a fül-szűrő független marad).
 - A **globális kereső** a profilra szűkül; szülői nézetben minden gyerekre keres.
-  A `?diak=Név` deep link **ideiglenes** nézetet ad, a tárolt profilt nem írja át;
-  érvénytelen név esetén csendben a tárolt profil / szülői nézet érvényesül.
+  A `?diak=Név` deep link **szülői nézetben** ideiglenes nézetet ad, a tárolt profilt
+  nem írja át; **gyerek-profilnál nem nyit más gyereket** (a tárolt profil érvényesül,
+  a paramétert eldobja). Érvénytelen név esetén csendben a tárolt profil / szülői
+  nézet érvényesül.
 - **Nem belépés és nem jogosultsági határ:** nincs jelszó/PIN/regisztráció; a testvérek
   adatai bármikor megtekinthetők. A profil eszközönként tárolt kényelmi beállítás;
   nincs több eszköz közti szinkron, és böngészőadat-törlés után újra kérdez.

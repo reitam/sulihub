@@ -157,8 +157,11 @@ a saját szerveren maradnak.
  saját gyereket mutatja. A **fejléc jobb felső sarkában lévő profilgomb** (avatar + a
  gyermek neve + nyíl) dropdownjából bármikor átváltható; a **„Szülői nézet”**
  minden gyereket mutat. A választó modál alján külön sor mondja meg, hol a váltás.
-- A fül-szűrők továbbra is felülbírálhatók (a profil nem változik). Az üzenetek fül
- szűrője csak profilváltáskor áll át.
+- **Gyerek-profilnál a gyermek-választók zárolva vannak:** a fül-szűrők legördülői
+ letiltva, a chip-sorokban csak a saját gyermek chipje látszik, és a `?diak=` deep
+ link sem nyit más gyereket — így nem lehet véletlenül más adataira váltani.
+ **Szülői nézetben** minden választó szabadon használható.
+- Az üzenetek fül szűrője csak profilváltáskor áll át.
 - A globális kereső a profilra szűkül; szülői nézetben mindenre keres. A `?diak=Név`
  deep link ideiglenes nézetet ad, a tárolt profilt nem írja át.
 - **Nem belépés és nem jogosultsági határ:** nincs jelszó/PIN, a testvérek adatai

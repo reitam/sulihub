@@ -10,6 +10,9 @@
         '#filterDiak', '#hianyzasFilterDiak', '#orarendFilterDiak',
         '#naptarFilterDiak', '#uzenetFilterDiak', '#rewardFilterDiak', '#riportDiak'
     ];
+    // A gyermek-választó chipek sorai (Áttekintés, Ma, Események) — gyerek-profilnál
+    // csak a saját chip marad látható (#169).
+    const CHIP_ROWS = ['#dashboardDiakChips', '#maDiakChips', '#filterDiakChips'];
 
     let memoria = null;
     let aktiv = '';
@@ -85,6 +88,31 @@
         }).addClass('active');
     }
 
+    // Gyerek-profilnál a gyermek-választó zárolva van (#169): a legördülők
+    // letiltva, a chip-sorokban csak a saját gyermek chipje marad látható.
+    // Szülői nézetben minden a régi: a választókkal szabadon lehet operálni.
+    function setLock(nev) {
+        const zar = nev !== '';
+        SELECTS.forEach(function (sel) {
+            const $s = $(sel);
+            if (!$s.length) return;
+            $s.prop('disabled', zar);
+            if (zar) {
+                $s.attr('title', 'A profilhoz rögzítve – váltás a fejléc avatarjával');
+            } else {
+                $s.removeAttr('title');
+            }
+        });
+        CHIP_ROWS.forEach(function (row) {
+            const $row = $(row);
+            if (!$row.length) return;
+            $row.find('.chip-diak').each(function () {
+                const sajat = ($(this).attr('data-diak') || '') === nev;
+                $(this).toggleClass('d-none', zar && !sajat);
+            });
+        });
+    }
+
     function updateHeader() {
         const $av = $('#profilAvatar');
         if ($av.length) {
@@ -114,6 +142,7 @@
         document.body.dataset.profil = aktiv;
         setSelects(aktiv);
         setChips(aktiv);
+        setLock(aktiv);
         updateHeader();
         if (ertesit) {
             document.dispatchEvent(new CustomEvent('sulihub:profilvaltas', {
@@ -211,16 +240,21 @@
         buildMenu();
 
         // A ?diak= ideiglenes nézet: nem írja a tárolót, csak erre a betöltésre szól.
+        // Gyerek-profilnál viszont NEM nyithat más gyerekre (#169): ilyenkor a
+        // tárolt profil érvényesül, a paramétert eldobjuk.
         let linkNev = '';
         try {
             linkNev = new URLSearchParams(window.location.search).get('diak') || '';
         } catch (e) { /* nem kritikus */ }
+        const tarolt = olvas();
         if (linkNev && lista.indexOf(linkNev) !== -1) {
-            apply(linkNev, false);
-            return;
+            if (tarolt === null || tarolt === '' || tarolt === linkNev) {
+                apply(linkNev, false);
+                return;
+            }
+            removeDiakParam();
         }
 
-        const tarolt = olvas();
         if (tarolt !== null) {
             if (tarolt === '' || lista.indexOf(tarolt) !== -1) {
                 apply(tarolt, false);
