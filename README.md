@@ -28,7 +28,7 @@ a saját szerveren maradnak.
 > [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md). A saját kód **MIT licenc**
 > alatt áll: [`LICENSE`](LICENSE).
 
-**Legutóbbi kiadás:** `v2.8.0` (2026-11-27) | [Kiadások](https://github.com/reitam/sulihub/releases)
+**Legutóbbi kiadás:** `v2.9.1` (2026-12-01) | [Kiadások](https://github.com/reitam/sulihub/releases)
 
 ---
 
@@ -163,6 +163,11 @@ a saját szerveren maradnak.
 
 ### 📝 Házi feladat kezelés
 - „Elkészült" jelölés, amely **megmarad** a következő szinkronok után is (zöld kiemelés).
+- **Tanár által módosított határidő:** a házi feladatot és a bejelentett számonkérést a
+  KRÉTA rekord-azonosítója (`Uid`) azonosítja, ezért ha a tanár áthelyezi a határidőt
+  (vagy javítja a szöveget/témát), a **meglévő sor frissül** — nem keletkezik második
+  bejegyzés a régi dátumra. A KRÉTA-ból **törölt** (visszavont) dolgozat/házi sora a
+  következő szinkronnál **eltűnik**; az „Elkészült” jelölés és a „bekerült” időpont marad.
 
 ### 🚸 Hiányzások és késések
 - Saját „Hiányzások" fül: **havi összesítő** (igazolt óra, igazolatlan óra, késések

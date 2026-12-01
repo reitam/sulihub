@@ -489,7 +489,8 @@ A `kreta_db`-ben **`MIGRATIONS = [(4, fn), …]`** verziózott lánc fut a
 `schema_version` alapján, idempotensen; 0-nál újabb verzióról **`.bak` mentés** készül.
 A v4 a FTS5 indexet hozza létre, a **v5** a `letrehozva` (first seen) oszlopokat
 (2.23), a **v6** a már v5-ös DB-knél a régi, éjfélre backfillt friss sorok
-újrapecsételését végzi. A scraper alap-DDL továbbra
+újrapecsételését végzi, a **v7** a KRÉTA rekord-azonosítóját
+(`esemenyek.kreta_id`, lásd 3.2.2) adja hozzá. A scraper alap-DDL továbbra
 is a bootstrap (a táblák első létrehozása), a **minden további séma-változás a
 MIGRATIONS-ba** kerül. Új migrációnál a verziót léptetni kell (`SCHEMA_VERSION`), és a
 `test_db_indexes` ellenőrzi a láncot.
@@ -636,7 +637,8 @@ adatvesztést okozna, ezért:
 | Jegyek / feljegyzések | ha az új sorok száma a meglévők **50%-a alá** esik (`KRETA_SYNC_MIN_RATIO`), a törlés kimarad, `[FIGYELEM]` a naplóban; **üres lista soha nem töröl** |
 | Órarend | csak **teljes ürülésnél** véd (üres lista + meglévő sorok); a részleges csökkenés megengedett (szünet, év vége) |
 | **Igazolások** | **upsert** `kreta_id` kulcson + 50%-os őr: üres vagy részleges lista esetén nem töröl; üres lista `KRETA_SYNC_MIN_RATIO=0` mellett is védett |
-| Házi / számonkérés / üzenetek / hiányzások | eleve inkrementális, nincs teljes csere (a hiányzásoknál csak az „eltűnt" sorok törlődnek) |
+| Házi / számonkérés | **upsert** a KRÉTA rekord-azonosítóján (`kreta_id`): a módosított határidő/szöveg a meglévő sort frissíti; a KRÉTA-ból eltűnt, **ablakon belüli** sor törlődik, 50%-os őrrel és üres lista védelmével |
+| Üzenetek / hiányzások | eleve inkrementális, nincs teljes csere (a hiányzásoknál csak az „eltűnt" sorok törlődnek) |
 
 **Tanév-scope:** a teljes cserék törlése csak a **most letöltött tanévekre** és a
 **lekérési ablakon belülre** hat - a korábbi tanévek soraihoz a szinkron nem nyúl, akkor sem,
@@ -644,6 +646,19 @@ ha az API nem adja vissza őket. Az arányos őr is tanévenként számol. Az AP
 első napjától** indul (nem a DB legkorábbi sorától), így a kérészáma nem nő a tanévek számával.
 A letöltött tanéveken kívülre eső sor nem íródik be (duplikáció ellen), de nem csendben:
 `skipped` a visszatérési értékben + `[FIGYELEM]` a naplóban.
+
+**Házi feladat / bejelentett számonkérés (upsert):** a KRÉTA mobil API minden
+rekordhoz stabil `Uid`-ot ad, ez kerül az `esemenyek.kreta_id` oszlopba. A mentés
+először ezen azonosít, ezért a tanár által **áthelyezett határidő** (vagy javított
+téma/szöveg) a **meglévő sort frissíti**: a sor `id`-ja, a `kesz` jelölés és a
+`letrehozva` megmarad, nem keletkezik második bejegyzés a régi dátumra, és nem megy
+róla téves „új adat” push/digest. Amit a KRÉTA már nem ad vissza (törölt vagy
+visszavont dolgozat/házi), az a lekérési ablakon belül **törlődik** — a két szél 1
+nappal beljebb húzva (szeletelési/UTC-határ miatt), **üres válasz esetén semmi nem
+törlődik**, és a takarítás a `KRETA_SYNC_MIN_RATIO` őrt is betartja (kihagyás esetén
+`blocked_removal` + `[FIGYELEM]` a naplóban). A korábbi (azonosító nélküli) sorokat az
+első futás a régi tartalom-kulcs alapján köti vissza, így a bevezetés nem duplikál.
+Tesztek: `tests/test_hatarido_modositas.py`, `tests/test_api_sync.py`.
 
 A védett mentés után az API-szolgáltató **hibát dob**, így az adatkör részleges hibának
 számít (riasztás jár vele), de a meglévő adatok megmaradnak. Ha egy valódi, nagyarányú
@@ -754,7 +769,7 @@ Az adatok egyetlen SQLite adatbázisban (`kreta_adatok.db`) vannak, a data köte
 
 | Tábla | Mit tartalmaz | Megjegyzés |
 |---|---|---|
-| `esemenyek` | Jegyek, feljegyzések, házik, számonkérések (közös séma) | `esemeny_tipus` különböztet; a `kesz` jelző a házi „elkészült" állapota; a `suly_szazalek` a jegy súlyszázaléka (0 = nincs adat / nem API-ból jött) |
+| `esemenyek` | Jegyek, feljegyzések, házik, számonkérések (közös séma) | `esemeny_tipus` különböztet; a `kesz` jelző a házi „elkészült" állapota; a `suly_szazalek` a jegy súlyszázaléka (0 = nincs adat / nem API-ból jött); a `kreta_id` a házi/számonkérés KRÉTA-rekord azonosítója (v7) |
 | `orarend` | Heti órarend sorai (diák, nap, időpont, tantárgy, tanár, terem) | Az aktuális és a következő hét |
 | `uzenetek` | e-Ügyintézés üzenetek + csatolmány hivatkozás | Csak az új üzenetek kerülnek be; a `posta_id` a postalada-elem azonosítója — ezzel kérhető le a **teljes szöveg** a részletes API-válaszból; az `olvasott` (0/1) a **helyi** olvasott/olvasatlan állapot (a szinkron a már mentett üzenetet nem írja felül, a KRÉTA-ba nem írunk vissza). A korábbi üzenetek **olvasottként** indulnak, hogy ne jelenjen meg minden régi üzenet olvasatlanként |
 | `hianyzasok` | Hiányzások és késések (dátum, órasorszám, tantárgy, téma, típus, igazolt, igazolás típusa) | ISO dátum; a rekordot a **dátum + órasorszám** azonosítja; késést a `perc` és/vagy a típus neve jelöli |

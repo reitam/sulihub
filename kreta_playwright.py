@@ -13,7 +13,7 @@ import os
 import sys
 import logging
 import logging.handlers
-from datetime import datetime
+from datetime import datetime, timedelta
 
 import kreta_api
 import kreta_api_sync
@@ -158,7 +158,8 @@ def init_db():
             cim TEXT,
             tartalom TEXT,
             kesz INTEGER DEFAULT 0,
-            letrehozva TEXT
+            letrehozva TEXT,
+            kreta_id TEXT
         )
     ''')
     
@@ -260,6 +261,19 @@ def init_db():
             cursor.execute("ALTER TABLE esemenyek ADD COLUMN suly_szazalek INTEGER")
         except Exception:
             pass
+    # A KRÉTA-rekord stabil azonosítója (#172): a módosított határidő így a
+    # meglévő sort frissíti, nem hoz létre másodikat.
+    if "kreta_id" not in es_columns:
+        try:
+            cursor.execute("ALTER TABLE esemenyek ADD COLUMN kreta_id TEXT")
+            log("  [Adatbázis séma frissítve]: 'kreta_id' oszlop hozzáadva az 'esemenyek' táblához.")
+        except Exception:
+            pass
+    try:
+        cursor.execute("CREATE INDEX IF NOT EXISTS idx_esemenyek_kreta_id"
+                       " ON esemenyek(diak_nev, esemeny_tipus, kreta_id)")
+    except Exception:
+        pass
 
     cursor.execute("PRAGMA table_info(uzenetek)")
     existing_columns = [row[1] for row in cursor.fetchall()]
@@ -800,35 +814,45 @@ def events_api_window(diak_nev, tipus, today=None):
     return kreta_api_sync.tanev_api_window(today, lookahead_days=lookahead)
 
 
-def _hazi_key(row):
-    return f"{row.get('tantargy', '')}|{row.get('bej_datum', '')}|{row.get('hatarido', '')}"
+def _log_removed(result):
+    """A KRÉTA-ból eltűnt sorok takarításának naplózása (ha volt ilyen)."""
+    removed = (result or {}).get("removed") or {}
+    for tipus, darab in removed.items():
+        log(f"    [Takarítás] {tipus}: {darab} elavult sor törölve (a KRÉTA már nem adja).")
+    blocked = (result or {}).get("blocked_removal") or {}
+    for tipus, adat in blocked.items():
+        log(f"    [FIGYELEM] {tipus}: {adat.get('old')} → {adat.get('new')} sor — "
+            f"a takarítás adatvédelem miatt kimaradt (küszöb: {sync_min_ratio():.2f}).")
 
 
 def api_provider_hazi(student, client_factory=None):
-    """Házi feladatok frissítése az API-ból (csak új sorok, `kesz` megmarad)."""
+    """Házi feladatok frissítése az API-ból (a `kreta_id` alapján frissít/ír be)."""
     diak_nev = student.get("diak_nev", "Ismeretlen")
     start, end = events_api_window(diak_nev, "Házi feladat")
     log(f"\n[API] Házi feladatok lekérése: {start} .. {end} ...")
     client = client_factory(student) if client_factory else kreta_api_sync.client_for(student)
     rows = kreta_api_sync.fetch_homeworks(client, start, end)
-    before = get_existing_hazi_keys(diak_nev)
-    save_esemenyek_by_type(diak_nev, rows, get_completed_hazi_map(diak_nev),
-                           ["Házi feladat"], window=(start, end))
-    uj = len({_hazi_key(r) for r in rows} - before)
-    log(f"  [HÁZI OK] {len(rows)} db házi feladat az API-ból ({uj} db új).")
+    result = save_esemenyek_by_type(diak_nev, rows, get_completed_hazi_map(diak_nev),
+                                    ["Házi feladat"], window=(start, end))
+    uj = result.get("saved", 0)
+    log(f"  [HÁZI OK] {len(rows)} db házi feladat az API-ból ({uj} db új, "
+        f"{result.get('updated', 0)} db frissített).")
+    _log_removed(result)
 
 
 def api_provider_szamonkeresek(student, client_factory=None):
-    """Bejelentett számonkérések frissítése az API-ból (dedupe a meglévő kulcsokkal)."""
+    """Bejelentett számonkérések frissítése az API-ból (a `kreta_id` a kulcs)."""
     diak_nev = student.get("diak_nev", "Ismeretlen")
     start, end = events_api_window(diak_nev, "Bejelentett számonkérés")
     log(f"\n[API] Bejelentett számonkérések lekérése: {start} .. {end} ...")
     client = client_factory(student) if client_factory else kreta_api_sync.client_for(student)
     rows = kreta_api_sync.fetch_announced_tests(client, start, end)
-    before = get_existing_szamonkeres_keys(diak_nev)
-    save_esemenyek_by_type(diak_nev, rows, set(), ["Bejelentett számonkérés"], window=(start, end))
-    uj = len({_hazi_key(r) for r in rows} - before)
-    log(f"  [SZÁMONKÉRÉS OK] {len(rows)} db számonkérés az API-ból ({uj} db új).")
+    result = save_esemenyek_by_type(diak_nev, rows, set(), ["Bejelentett számonkérés"],
+                                    window=(start, end))
+    uj = result.get("saved", 0)
+    log(f"  [SZÁMONKÉRÉS OK] {len(rows)} db számonkérés az API-ból ({uj} db új, "
+        f"{result.get('updated', 0)} db frissített).")
+    _log_removed(result)
 
 
 def api_provider_feljegyzesek(student, client_factory=None):
@@ -1079,23 +1103,129 @@ def _raise_if_blocked(result: dict, label: str) -> None:
     raise RuntimeError(f"{label}: a teljes cserét adatvédelem miatt kihagytam ({detail})")
 
 
+# A KRÉTA-ból frissülő (nem teljes cserés) eseménytípusok. Ezeknél a KRÉTA
+# rekord-azonosítója (`Uid` -> `kreta_id`) dönti el, hogy új sor kell-e, vagy a
+# meglévő frissül (pl. a tanár áthelyezi a dolgozatot) — és a KRÉTA-ból eltűnt
+# sorok az API-ablakon belül törlődnek (#172).
+SYNCED_EVENT_TYPES = ("Házi feladat", "Bejelentett számonkérés")
+
+# A futás közben FRISSÍTETT sorok tartalom-kulcsai (diákonként). Az „új adat”
+# kimutatásából ezeket kivonjuk: egy áthelyezett határidő nem új esemény, nem
+# küld róla push-t/digestet.
+UPDATED_EVENT_KEYS = {}
+
+
+def _legacy_event_key(tantargy, bej_datum, hatarido) -> str:
+    """A KRÉTA-azonosító nélküli (régi) sorok tartalom-kulcsa."""
+    return "|".join("" if v is None else str(v) for v in (tantargy, bej_datum, hatarido))
+
+
+def _event_legacy_key(row) -> str:
+    return _legacy_event_key(row.get("tantargy"), row.get("bej_datum"), row.get("hatarido"))
+
+
+def get_event_id_maps(diak_nev, tipus):
+    """`(kreta_id -> id, tartalom-kulcs -> id, id -> (kreta_id, kulcs))` (#172).
+
+    A tartalom-kulcs térképbe csak a **KRÉTA-azonosító nélküli** (korábbi)
+    sorok kerülnek: az első szinkron visszaköti rájuk a `kreta_id`-t, így nem
+    keletkezik duplikátum a bevezetéskor. Egyenlő kulcsnál az első sor nyer
+    (a többi duplikátum a takarításban törlődik). A harmadik térkép a
+    változatlan sorok felismeréséhez kell (fölösleges írás nélkül).
+    """
+    conn = sqlite3.connect(DB_FILE)
+    cursor = conn.cursor()
+    by_id, by_key, current = {}, {}, {}
+    try:
+        rows = cursor.execute(
+            f"SELECT id, kreta_id, {_EVENT_KEY_COLUMNS} FROM esemenyek"
+            " WHERE diak_nev = ? AND esemeny_tipus = ? ORDER BY id",
+            (diak_nev, tipus)).fetchall()
+        for row in rows:
+            rid, kreta_id = row[0], str(row[1] or "").strip()
+            adat = dict(zip(_EVENT_KEY_FIELDS, row[2:]))
+            current[rid] = (kreta_id, _event_key_from_mapping(adat))
+            if kreta_id:
+                by_id[kreta_id] = rid
+            else:
+                by_key.setdefault(_legacy_event_key(
+                    adat.get("tantargy"), adat.get("bej_datum"), adat.get("hatarido")), rid)
+    except sqlite3.Error as ex:
+        log(f"  [DB hiba - esemény ID-k]: {ex}")
+    finally:
+        conn.close()
+    return by_id, by_key, current
+
+
 def _insert_esemeny(cursor, diak_nev, e, completed_set, existing_hazi, existing_szamonkeres,
-                    first_seen_map=None):
-    """Egy eseménysor beszúrása; visszaadja, hogy történt-e beszúrás."""
+                    first_seen_map=None, id_maps=None, kept=None):
+    """Egy eseménysor mentése: beszúrás vagy a meglévő sor frissítése.
+
+    Visszaad: `"inserted"` / `"updated"` / `""` (nem történt semmi).
+
+    - Ha a KRÉTA-rekord (`kreta_id`) már megvan a DB-ben, a sor **frissül**
+      (határidő, téma, tartalom, …), az `id`, a `kesz` és a `letrehozva` marad.
+    - Ha nincs `kreta_id`, de a régi tartalom-kulcs egyezik egy korábbi sorral,
+      az frissül, és megkapja a `kreta_id`-t (első szinkron migrációja).
+    - Egyébként beszúrás.
+    """
     es_tipus = e.get('esemeny_tipus', '')
     kesz_val = 0
+    kreta_id = str(e.get('kreta_id') or '').strip()
+    legacy_key = _event_legacy_key(e)
 
     if es_tipus == 'Házi feladat':
-        key = f"{e.get('tantargy', '')}|{e.get('bej_datum', '')}|{e.get('hatarido', '')}"
-        if key in existing_hazi:
-            return False
-        if key in completed_set:
+        if legacy_key in completed_set:
             kesz_val = 1
-
+        if id_maps is None and not kreta_id and legacy_key in existing_hazi:
+            return ""  # régi (ablak nélküli) hívás: tartalom-kulcs alapú védelem
     elif es_tipus == 'Bejelentett számonkérés':
-        key = f"{e.get('tantargy', '')}|{e.get('bej_datum', '')}|{e.get('hatarido', '')}"
-        if key in existing_szamonkeres:
-            return False
+        if id_maps is None and not kreta_id and legacy_key in existing_szamonkeres:
+            return ""
+
+    cel = None
+    valtozatlan = False
+    if id_maps is not None:
+        by_id, by_key, current = id_maps
+        if kreta_id and kreta_id in by_id:
+            cel = by_id[kreta_id]          # ugyanaz a KRÉTA-rekord -> frissítés
+            valtozatlan = current.get(cel) == (kreta_id, _event_key_from_mapping(e))
+        elif legacy_key in by_key:
+            cel = by_key.pop(legacy_key)   # korábbi sor visszakötése (első futás)
+            by_id[kreta_id] = cel
+
+    if cel is not None:
+        if kept is not None:
+            kept.add(cel)
+        if valtozatlan:
+            return ""  # a sor tartalma nem változott: nincs fölösleges írás
+        cursor.execute('''
+            UPDATE esemenyek SET tantargy = ?, ertek = ?, szam_ertek = ?,
+                suly_szazalek = ?, bej_datum = ?, hatarido = ?, ertekelo = ?,
+                tipus = ?, mod = ?, tema = ?, cim = ?, tartalom = ?, tanev = ?,
+                tanev_forras = ?, kreta_id = COALESCE(?, kreta_id)
+            WHERE id = ?
+        ''', (
+            e.get('tantargy', ''),
+            e.get('ertek', ''),
+            e.get('szam_ertek', 0),
+            e.get('suly_szazalek', 0),
+            e.get('bej_datum', ''),
+            e.get('hatarido', ''),
+            e.get('ertekelo', ''),
+            e.get('tipus', ''),
+            e.get('mod', ''),
+            e.get('tema', ''),
+            e.get('cim', ''),
+            e.get('tartalom', ''),
+            kreta_tanev.row_tanev("esemenyek", e),
+            kreta_tanev.TANEV_FORRAS_SZAMITOTT,
+            kreta_id or None,
+            cel,
+        ))
+        if kept is not None:
+            kept.add(cel)
+        return "updated"
 
     # A saját DB-be kerülés időpontja (#147): ismételt teljes cserénél a korábbi
     # érték megmarad, új sornál mostani időpont.
@@ -1105,8 +1235,8 @@ def _insert_esemeny(cursor, diak_nev, e, completed_set, existing_hazi, existing_
 
     cursor.execute('''
         INSERT INTO esemenyek 
-        (diak_nev, esemeny_tipus, tantargy, ertek, szam_ertek, suly_szazalek, bej_datum, hatarido, ertekelo, tipus, mod, tema, cim, tartalom, kesz, tanev, tanev_forras, letrehozva)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        (diak_nev, esemeny_tipus, tantargy, ertek, szam_ertek, suly_szazalek, bej_datum, hatarido, ertekelo, tipus, mod, tema, cim, tartalom, kesz, tanev, tanev_forras, letrehozva, kreta_id)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ''', (
         diak_nev, 
         es_tipus,
@@ -1126,8 +1256,11 @@ def _insert_esemeny(cursor, diak_nev, e, completed_set, existing_hazi, existing_
         kreta_tanev.row_tanev("esemenyek", e),
         kreta_tanev.TANEV_FORRAS_SZAMITOTT,
         first_seen,
+        kreta_id or None,
     ))
-    return True
+    if kept is not None:
+        kept.add(cursor.lastrowid)
+    return "inserted"
 
 
 def _event_tanev(row) -> str:
@@ -1170,6 +1303,45 @@ def _deletable_ids(pairs, deletable_years, window) -> list:
     return ids
 
 
+def _remove_stale_events(cursor, diak_nev, tipus, kept, window, result) -> None:
+    """A KRÉTA-ból eltűnt (áthelyezett vagy törölt) házi/számonkérés sorok törlése.
+
+    Csak a lekérési ablakon belüli sorokat érinti, a két szél 1 nappal beljebb
+    húzva (a szeletelés/UTC-határ miatt), és csak akkor töröl, ha a bennmaradó
+    sorok aránya nem esik a `KRETA_SYNC_MIN_RATIO` küszöb alá — így egy csonka
+    API-válasz nem törli a valódi sorokat (#172).
+    """
+    if not kept or not window:
+        return
+    start = kreta_tanev.parse_date(window[0])
+    end = kreta_tanev.parse_date(window[1])
+    if start is None or end is None:
+        return
+    start += timedelta(days=1)
+    end -= timedelta(days=1)
+    if end < start:
+        return
+    rows = cursor.execute(
+        "SELECT id, hatarido, tantargy FROM esemenyek"
+        " WHERE diak_nev = ? AND esemeny_tipus = ?", (diak_nev, tipus)).fetchall()
+    ablakban = [row for row in rows if _in_window(row[1], (start, end))]
+    torlendo = [row for row in ablakban if row[0] not in kept]
+    if not torlendo:
+        return
+    bent_marad = len(ablakban) - len(torlendo)
+    if _would_drop_too_much(len(ablakban), bent_marad):
+        result.setdefault("blocked_removal", {})[tipus] = {
+            "old": len(ablakban), "new": bent_marad}
+        log(f"  [FIGYELEM] {tipus}: {len(torlendo)} elavult sor a meglévő "
+            f"{len(ablakban)} helyett — a takarítást kihagytam "
+            f"(adatvédelem, küszöb: {sync_min_ratio():.2f}).")
+        return
+    for rid, hatarido, tantargy in torlendo:
+        cursor.execute("DELETE FROM esemenyek WHERE id = ?", (rid,))
+        log(f"  [ELTÁVOLÍTVA] {tipus} | {tantargy} | {hatarido} — a KRÉTA már nem adja.")
+    result.setdefault("removed", {})[tipus] = len(torlendo)
+
+
 def save_esemenyek_to_db(diak_nev, esemenyek, completed_set):
     """Menti az adott diák kinyert eseményeit az adatbázisba megőrizve a korábbi 'kesz' státuszt és elkerülve a duplikációkat."""
     conn = sqlite3.connect(DB_FILE)
@@ -1191,8 +1363,9 @@ def save_esemenyek_by_type(diak_nev, esemenyek, completed_set, tipusok, window=N
     """Típusonkénti mentés: az API-ból már frissült típusokat ki lehet hagyni.
 
     - `Értékelés` / `Feljegyzés`: teljes csere (a KRÉTA-ból eltűnt sor törlődik);
-    - `Házi feladat` / `Bejelentett számonkérés`: inkrementális, a korábbi
-      `kesz` jelölés és a duplikátumvédelem megmarad.
+    - `Házi feladat` / `Bejelentett számonkérés`: a KRÉTA-rekord azonosítója
+      (`kreta_id`) alapján **frissítés vagy beszúrás** (a korábbi `kesz` jelölés
+      megmarad), majd a KRÉTA-ból eltűnt, ablakon belüli sorok törlése (#172).
 
     Csak a `tipusok` listában szereplő sorok íródnak ki — így a hívó pontosan
     szabályozza, mely típusok cserélődnek az adott mentésben.
@@ -1200,12 +1373,15 @@ def save_esemenyek_by_type(diak_nev, esemenyek, completed_set, tipusok, window=N
     **Adatvédelem:** ha egy teljes cserés típusnál az új sorok száma a meglévők
     `KRETA_SYNC_MIN_RATIO` (alap 0,5) aránya alá esik, a törlést kihagyjuk, és a
     visszatérési érték jelzi (`blocked`). Így egy üres, de 200-as API-válasz nem
-    törli a meglévő jegyeket/feljegyzéseket.
+    törli a meglévő jegyeket/feljegyzéseket. Ugyanez a küszöb védi a házi/
+    számonkérés elavult sorainak takarítását (`blocked_removal`).
 
-    Visszaad: `{"saved": int, "blocked": {típus: {"old", "new"}}, "per_type": {...}}`.
+    Visszaad: `{"saved": int, "updated": int, "removed": {típus: int},
+    "blocked": {...}, "per_type": {...}}`.
     """
     tipusok = tuple(tipusok)
-    result = {"saved": 0, "blocked": {}, "per_type": {}, "error": ""}
+    result = {"saved": 0, "updated": 0, "removed": {}, "blocked": {}, "per_type": {},
+              "error": ""}
     conn = sqlite3.connect(DB_FILE)
     cursor = conn.cursor()
     try:
@@ -1257,19 +1433,33 @@ def save_esemenyek_by_type(diak_nev, esemenyek, completed_set, tipusok, window=N
                     continue
                 for rid in del_ids:
                     cursor.execute("DELETE FROM esemenyek WHERE id = ?", (rid,))
+            # A KRÉTA-azonosítóval rendelkező típusoknál a meglévő sorok térképe
+            # dönti el, hogy frissítés vagy beszúrás történik (#172).
+            id_maps = get_event_id_maps(diak_nev, tipus) if tipus in SYNCED_EVENT_TYPES else None
+            kept = set() if id_maps is not None else None
             for e in rows:
                 if tipus in VOLATILE_EVENT_TYPES and _event_tanev(e) not in deletable:
                     skipped += 1
                     continue  # nem törölt tanév: nem is írjuk (duplikáció ellen)
-                if _insert_esemeny(cursor, diak_nev, e, completed_set,
-                                   existing_hazi, existing_szamonkeres,
-                                   first_seen_map=first_seen_map):
+                status = _insert_esemeny(cursor, diak_nev, e, completed_set,
+                                         existing_hazi, existing_szamonkeres,
+                                         first_seen_map=first_seen_map,
+                                         id_maps=id_maps, kept=kept)
+                if status == "inserted":
                     result["saved"] += 1
+                elif status == "updated":
+                    result["updated"] += 1
+                    # Az áthelyezett sor nem „új adat”: kivesszük az új-esemény
+                    # kimutatásból, hogy ne menjen róla téves push/digest.
+                    UPDATED_EVENT_KEYS.setdefault(diak_nev, set()).add(
+                        _event_key_from_mapping(e))
             if skipped:
                 result.setdefault("skipped", {})[tipus] = skipped
                 log(f"  [FIGYELEM] {tipus}: {skipped} sor a letöltött tanéveken "
                     f"kívülre esett (pl. korábbi tanév) — kihagytam, hogy ne "
                     f"duplikálódjon.")
+            if id_maps is not None and rows:
+                _remove_stale_events(cursor, diak_nev, tipus, kept, window, result)
         conn.commit()
     except Exception as ex:
         result["error"] = str(ex)
@@ -1526,8 +1716,13 @@ SYNC_SOURCES = {}
 
 
 def _finalize_student_counts(diak_nev, before_event_keys):
-    """Az új események/számlálók lezárása a diák futásának végén."""
-    NEW_EVENT_COUNTS[diak_nev] = diff_event_counts(before_event_keys, get_event_key_set(diak_nev))
+    """Az új események/számlálók lezárása a diák futásának végén.
+
+    A futás közben **frissített** sorok (pl. áthelyezett dolgozat) nem számítanak
+    új eseménynek — különben a szülő téves „új adat” push-t kapna (#172).
+    """
+    after_keys = get_event_key_set(diak_nev) - UPDATED_EVENT_KEYS.pop(diak_nev, set())
+    NEW_EVENT_COUNTS[diak_nev] = diff_event_counts(before_event_keys, after_keys)
     NEW_HIANYZAS_COUNTS.setdefault(diak_nev, {})
     NEW_MESSAGE_COUNTS.setdefault(diak_nev, 0)
 
@@ -1542,6 +1737,7 @@ async def run_student(student, tracker):
 
     # Az "előtte" állapotot a lekérés ELŐTT kell rögzíteni.
     before_events = get_event_key_set(diak_nev)
+    UPDATED_EVENT_KEYS.pop(diak_nev, None)
 
     if kreta_sync.needs_api(SYNC_MODE):
         await kreta_sync.run_api_datasets(student, API_PROVIDERS, tracker, log)
