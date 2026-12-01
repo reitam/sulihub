@@ -1,9 +1,9 @@
-﻿# KRÉTA Adatbázis Áttekintő — Rendszerdokumentáció
+# KRÉTA Adatbázis Áttekintő — Rendszerdokumentáció
 
 | | |
 |---|---|
 | **Dokumentum verziója** | 1.31 |
-| **A rendszer verziója** | v2.9.0 |
+| **A rendszer verziója** | v2.10.0 |
 | **Utolsó frissítés** | 2026-11-28 |
 
 ---

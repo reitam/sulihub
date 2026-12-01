@@ -1,4 +1,4 @@
-﻿# 🎓 SuliHub – KRÉTA Adatbázis Áttekintő & Zsebpénz Menedzser
+# 🎓 SuliHub – KRÉTA Adatbázis Áttekintő & Zsebpénz Menedzser
 
 [![CI](https://github.com/reitam/sulihub/actions/workflows/ci.yml/badge.svg)](https://github.com/reitam/sulihub/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
@@ -28,7 +28,7 @@ a saját szerveren maradnak.
 > [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md). A saját kód **MIT licenc**
 > alatt áll: [`LICENSE`](LICENSE).
 
-**Legutóbbi kiadás:** `v2.9.1` (2026-12-01) | [Kiadások](https://github.com/reitam/sulihub/releases)
+**Legutóbbi kiadás:** `v2.10.0` (2026-12-02) | [Kiadások](https://github.com/reitam/sulihub/releases)
 
 ---
 
