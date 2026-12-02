@@ -164,6 +164,9 @@ belépést (a config minden kérésnél újraolvasódik → **újraindítás né
   ellenőrzésével) — a fejléc menü „Jelszóváltás” pontja. Sikeres váltás után a
   fiók többi munkamenete kilép, a mostani megmarad. Az admin a Fiókok oldalon
   bármelyik fióknak adhat új jelszót (a régi megadása nélkül).
+- **Jelszómezők:** minden jelszómező (belépés, első admin, `/jelszo`, fiók
+  létrehozása/szerkesztése, admin jelszó-reset) **szem ikonnal** mutatja/rejti a
+  beírt értéket (közös `static/js/jelszo.js`, `data-jelszo-mezo` csoportok).
 - **Break-glass:** `tools/felhasznalo.py --lista|--letrehoz|--reset|--deaktival`
   (a napi kezelés a felület; a CLI csak ha kizáródtál).
 - **Korlátok:** nincs regisztráció/e-mail/OAuth/2FA/PIN, nincs jelszó-emlékeztető;

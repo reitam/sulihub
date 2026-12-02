@@ -56,13 +56,25 @@
         </div>
         <div class="mb-2">
             <label class="form-label small fw-semibold" for="jelszo">Jelszó</label>
-            <input class="form-control" id="jelszo" name="jelszo" type="password" required
-                   minlength="8" autocomplete="new-password">
+            <div class="input-group" data-jelszo-mezo>
+                <input class="form-control" id="jelszo" name="jelszo" type="password" required
+                       minlength="8" autocomplete="new-password">
+                <button class="btn btn-outline-secondary" type="button" data-jelszo-gomb
+                        title="Jelszó megjelenítése" aria-label="Jelszó megjelenítése" aria-pressed="false">
+                    <i class="fa-solid fa-eye"></i>
+                </button>
+            </div>
         </div>
         <div class="mb-3">
             <label class="form-label small fw-semibold" for="jelszo2">Jelszó mégegyszer</label>
-            <input class="form-control" id="jelszo2" name="jelszo2" type="password" required
-                   minlength="8" autocomplete="new-password">
+            <div class="input-group" data-jelszo-mezo>
+                <input class="form-control" id="jelszo2" name="jelszo2" type="password" required
+                       minlength="8" autocomplete="new-password">
+                <button class="btn btn-outline-secondary" type="button" data-jelszo-gomb
+                        title="Jelszó megjelenítése" aria-label="Jelszó megjelenítése" aria-pressed="false">
+                    <i class="fa-solid fa-eye"></i>
+                </button>
+            </div>
         </div>
         <button class="btn btn-primary w-100" type="submit">
             <i class="fa-solid fa-user-shield me-2"></i>Admin létrehozása
@@ -77,8 +89,14 @@
         </div>
         <div class="mb-3">
             <label class="form-label small fw-semibold" for="jelszo">Jelszó</label>
-            <input class="form-control" id="jelszo" name="jelszo" type="password" required
-                   autocomplete="current-password">
+            <div class="input-group" data-jelszo-mezo>
+                <input class="form-control" id="jelszo" name="jelszo" type="password" required
+                       autocomplete="current-password">
+                <button class="btn btn-outline-secondary" type="button" data-jelszo-gomb
+                        title="Jelszó megjelenítése" aria-label="Jelszó megjelenítése" aria-pressed="false">
+                    <i class="fa-solid fa-eye"></i>
+                </button>
+            </div>
         </div>
         <div class="form-check mb-3">
             <input class="form-check-input" type="checkbox" id="maradok" name="maradok" checked>
@@ -92,5 +110,6 @@
 
     <div class="belepes-lablec">v{{ app_version }} · SuliHub</div>
 </div>
+<script src="{{ url_for('static', filename='js/jelszo.js') }}?v={{ app_version }}"></script>
 </body>
 </html>

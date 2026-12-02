@@ -47,19 +47,37 @@
     <form method="post" action="{{ url_for('jelszo') }}" autocomplete="off">
         <div class="mb-2">
             <label class="form-label small fw-semibold" for="regi">Jelenlegi jelszó</label>
-            <input class="form-control" id="regi" name="regi" type="password" required
-                   autocomplete="current-password" autofocus>
+            <div class="input-group" data-jelszo-mezo>
+                <input class="form-control" id="regi" name="regi" type="password" required
+                       autocomplete="current-password" autofocus>
+                <button class="btn btn-outline-secondary" type="button" data-jelszo-gomb
+                        title="Jelszó megjelenítése" aria-label="Jelszó megjelenítése" aria-pressed="false">
+                    <i class="fa-solid fa-eye"></i>
+                </button>
+            </div>
         </div>
         <div class="mb-2">
             <label class="form-label small fw-semibold" for="uj">Új jelszó</label>
-            <input class="form-control" id="uj" name="uj" type="password" required minlength="8"
-                   autocomplete="new-password">
+            <div class="input-group" data-jelszo-mezo>
+                <input class="form-control" id="uj" name="uj" type="password" required minlength="8"
+                       autocomplete="new-password">
+                <button class="btn btn-outline-secondary" type="button" data-jelszo-gomb
+                        title="Jelszó megjelenítése" aria-label="Jelszó megjelenítése" aria-pressed="false">
+                    <i class="fa-solid fa-eye"></i>
+                </button>
+            </div>
             <div class="form-text">Legalább 8 karakter.</div>
         </div>
         <div class="mb-3">
             <label class="form-label small fw-semibold" for="uj2">Új jelszó mégegyszer</label>
-            <input class="form-control" id="uj2" name="uj2" type="password" required minlength="8"
-                   autocomplete="new-password">
+            <div class="input-group" data-jelszo-mezo>
+                <input class="form-control" id="uj2" name="uj2" type="password" required minlength="8"
+                       autocomplete="new-password">
+                <button class="btn btn-outline-secondary" type="button" data-jelszo-gomb
+                        title="Jelszó megjelenítése" aria-label="Jelszó megjelenítése" aria-pressed="false">
+                    <i class="fa-solid fa-eye"></i>
+                </button>
+            </div>
         </div>
         <div class="d-flex gap-2">
             <a href="{{ url_for('pages.index') }}" class="btn btn-outline-secondary flex-fill">
@@ -76,5 +94,6 @@
         belépve maradsz.
     </p>
 </div>
+<script src="{{ url_for('static', filename='js/jelszo.js') }}?v={{ app_version }}"></script>
 </body>
 </html>

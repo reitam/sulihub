@@ -136,8 +136,14 @@
                     </div>
                     <div class="col-12">
                         <label class="form-label small fw-semibold" for="fiokJelszo" id="fiokJelszoCim">Jelszó</label>
-                        <input class="form-control" id="fiokJelszo" type="password" minlength="8"
-                               autocomplete="new-password">
+                        <div class="input-group" data-jelszo-mezo>
+                            <input class="form-control" id="fiokJelszo" type="password" minlength="8"
+                                   autocomplete="new-password">
+                            <button class="btn btn-outline-secondary" type="button" data-jelszo-gomb
+                                    title="Jelszó megjelenítése" aria-label="Jelszó megjelenítése" aria-pressed="false">
+                                <i class="fa-solid fa-eye"></i>
+                            </button>
+                        </div>
                         <div class="form-text" id="fiokJelszoSugo">Legalább 8 karakter.</div>
                     </div>
                     <div class="col-12">
@@ -152,6 +158,39 @@
                 <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Mégse</button>
                 <button type="button" class="btn btn-primary btn-sm" id="fiokMentesBtn">
                     <i class="fa-solid fa-floppy-disk me-1"></i>Mentés
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Új jelszó beállítása (kulcs ikon) -->
+<div class="modal fade" id="jelszoResetModal" tabindex="-1" aria-labelledby="jelszoResetCim" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-sm">
+        <div class="modal-content">
+            <div class="modal-header py-2">
+                <h6 class="modal-title" id="jelszoResetCim">
+                    <i class="fa-solid fa-key me-2"></i>Új jelszó
+                </h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Bezárás"></button>
+            </div>
+            <div class="modal-body">
+                <div id="jelszoResetHiba" class="alert alert-danger py-2 px-3 small d-none" role="alert"></div>
+                <p class="small text-muted mb-2">Fiók: <strong id="jelszoResetNev"></strong></p>
+                <div class="input-group" data-jelszo-mezo>
+                    <input class="form-control" id="jelszoResetInput" type="password" minlength="8"
+                           autocomplete="new-password" placeholder="Új jelszó">
+                    <button class="btn btn-outline-secondary" type="button" data-jelszo-gomb
+                            title="Jelszó megjelenítése" aria-label="Jelszó megjelenítése" aria-pressed="false">
+                        <i class="fa-solid fa-eye"></i>
+                    </button>
+                </div>
+                <div class="form-text">Legalább 8 karakter; a fiók többi munkamenete kilép.</div>
+            </div>
+            <div class="modal-footer py-2">
+                <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Mégse</button>
+                <button type="button" class="btn btn-primary btn-sm" id="jelszoResetMentes">
+                    <i class="fa-solid fa-floppy-disk me-1"></i>Beállítás
                 </button>
             </div>
         </div>
@@ -301,23 +340,44 @@
         }
     }
 
-    async function jelszoBeallit(uid) {
+    let jelszoModal = null;
+    let jelszoUid = null;
+
+    function jelszoBeallit(uid) {
         const u = fiokok.find((x) => String(x.id) === String(uid));
-        const uj = window.prompt('Új jelszó ehhez: ' + (u ? u.nev : uid) + ' (legalább 8 karakter):');
-        if (uj === null) return;
-        if (uj.length < 8) return hibak('A jelszó legalább 8 karakter legyen.');
+        jelszoUid = uid;
+        $('jelszoResetNev').textContent = u ? u.nev : String(uid);
+        $('jelszoResetInput').value = '';
+        $('jelszoResetHiba').classList.add('d-none');
+        jelszoModal.show();
+        setTimeout(() => $('jelszoResetInput').focus(), 300);
+    }
+
+    async function jelszoMentes() {
+        const uj = $('jelszoResetInput').value;
+        if (uj.length < 8) {
+            $('jelszoResetHiba').textContent = 'A jelszó legalább 8 karakter legyen.';
+            $('jelszoResetHiba').classList.remove('d-none');
+            return;
+        }
         try {
-            const res = await fetch('/api/felhasznalok/' + uid + '/jelszo', {
+            const res = await fetch('/api/felhasznalok/' + jelszoUid + '/jelszo', {
                 method: 'POST',
                 headers: {'Content-Type': 'application/json'},
                 credentials: 'same-origin',
                 body: JSON.stringify({jelszo: uj}),
             });
             const adat = await res.json().catch(() => ({}));
-            if (!res.ok) return hibak(adat.error || ('HTTP ' + res.status));
+            if (!res.ok) {
+                $('jelszoResetHiba').textContent = adat.error || ('HTTP ' + res.status);
+                $('jelszoResetHiba').classList.remove('d-none');
+                return;
+            }
+            jelszoModal.hide();
             siker('A jelszó beállítva; a fiók más eszközön lévő munkamenetei kilépnek.');
         } catch (e) {
-            hibak('Hálózati hiba: ' + e.message);
+            $('jelszoResetHiba').textContent = 'Hálózati hiba: ' + e.message;
+            $('jelszoResetHiba').classList.remove('d-none');
         }
     }
 
@@ -342,10 +402,15 @@
 
     document.addEventListener('DOMContentLoaded', function () {
         modal = new bootstrap.Modal(document.getElementById('fiokModal'));
+        jelszoModal = new bootstrap.Modal(document.getElementById('jelszoResetModal'));
         $('ujFiokBtn').addEventListener('click', () => nyit());
         $('fiokSzuro').addEventListener('change', render);
         $('fiokSzerep').addEventListener('change', diakValaszto);
         $('fiokMentesBtn').addEventListener('click', mentes);
+        $('jelszoResetMentes').addEventListener('click', jelszoMentes);
+        $('jelszoResetInput').addEventListener('keydown', function (e) {
+            if (e.key === 'Enter') { e.preventDefault(); jelszoMentes(); }
+        });
         $('fiokTabla').addEventListener('click', function (e) {
             const gomb = e.target.closest('button');
             if (!gomb) return;
@@ -357,5 +422,6 @@
     });
 })();
 </script>
+<script src="{{ url_for('static', filename='js/jelszo.js') }}?v={{ app_version }}"></script>
 </body>
 </html>
