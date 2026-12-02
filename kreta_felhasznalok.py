@@ -47,14 +47,17 @@ CREATE TABLE IF NOT EXISTS felhasznalok (
 """
 
 # A diák-választó és a jogosultság alapja: a config aktív diákjai.
-def fiokok_engedelyezve() -> bool:
+def fiokok_engedelyezve(cfg: dict | None = None) -> bool:
     """A fiók-alapú belépés **mesterkapcsolója** (`AUTH.FIOKOK`, alap: ki).
 
     Konfigból kapcsolható, újraindítás nélkül (a config minden kérésnél
     újraolvasódik): `false` esetén a fiókok megmaradnak a DB-ben, de a
-    belépés nem kötelező — a régi (nyitott vagy basic auth) viselkedés él.
+    belépés nem kötelező — a #169 profilválasztó marad.
+
+    A `cfg` átadható, ha a hívó már beolvasta (és ellenőrizte) a configot.
     """
-    cfg = load_config()
+    if cfg is None:
+        cfg = load_config()
     if not isinstance(cfg, dict):
         return False
     auth = cfg.get("AUTH")

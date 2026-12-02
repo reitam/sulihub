@@ -149,8 +149,8 @@ belépést (a config minden kérésnél újraolvasódik → **újraindítás né
 - **Kapu (`before_request`):** `AUTH.FIOKOK` be + van aktív fiók → session nélkül
   csak `/health`, `/belepes`, `/static/*` érhető el (oldal: 302 a loginra, API: 401).
   Admin-only: `/api/felhasznalok*`, `/felhasznalok`; „nem gyerek”: `/api/sync*`,
-  `/api/logs*`, `/api/ntfy*`, `/api/digest*`. A régi `AUTH.ENABLED` basic auth a
-  kikapcsolt fiók-módban marad érvényben (fail-closed, lásd 3.2).
+  `/api/logs*`, `/api/ntfy*`, `/api/digest*`. Kikapcsolt fiók-módban nincs belépés
+  (a #169 profilválasztó marad); a fail-closed config-kezelést lásd a 8. pontban.
 - **Adat-elhatárolás:** `diak_szuro()` a 16 `diak`-paraméteres végponton (üres kérés
   gyereknél a **saját** diákra szűkül, tiltott név → **403**), `biztos_diak()` a
   sor-alapú írásoknál (kész jelölés, üzenet olvasott, megjegyzés, kifizetés,
@@ -952,7 +952,7 @@ adatokat tartalmaz. **Nem** kerül a git repóba és a Docker image-be.
 | `STUDENTS[]` | Gyermekenként: név, iskolai azonosító, belépési adatok, aktív, üzenetek, zsebpénz. Az **aktív** sorok adják a profilválasztót, config-sorrendben (2+ aktív diáknál jelenik meg). |
 | `CALENDAR` | Naptárbejegyzés: `TIMEZONE` (Europe/Budapest), `REMINDER_MINUTES` (30, 0 = nincs), `MESSAGE_DURATION_MINUTES` (30) |
 | `ORAREND_SZINEK` | Gyermekenkénti órarend-szín, pl. `{"Teszt Elek": "#0d6efd"}`; a felület „Színek” ablaka felülírja (app_meta) |
-| `AUTH` | Opcionális basic auth: `ENABLED`, `USERNAME`, `PASSWORD_HASH` (werkzeug `generate_password_hash`); a `PASSWORD` csak teszt/átmeneti |
+| `AUTH` | `FIOKOK`: fiók-alapú belépés be/ki (alap: `false`); a fiókokat az admin a Fiókok oldalon kezeli |
 
 ### 6.2. Környezeti változók (üzemeltetés)
 
@@ -1043,11 +1043,12 @@ A felület a fejléc választójában **mindig explicit** értéket küld. A `/a
 ## 8. Biztonság és adatvédelem
 
 - **Hálózat:** az alkalmazás **csak belső hálózaton** érhető el (nincs publikus kitettség).
-- **Hitelesítés:** opcionális **basic auth** a `config.json` `AUTH` blokkjával
- (`ENABLED`, `USERNAME`, `PASSWORD_HASH`; a `/health` kivétel). Kikapcsolva a belső hálózat
- a védelmi vonal. Élesben **HTTPS/reverse proxy** javasolt, mert a basic auth önmagában
- nem titkosít. Ha a config **meglévő, de olvashatatlan/érvénytelen**, a védett
- végpontok **503**-at adnak (fail-closed); hiányzó confignál az auth nincs beállítva.
+- **Hitelesítés:** opcionális **fiók-alapú belépés** (`config.json` → `AUTH.FIOKOK: true`;
+ a `/health` kivétel), szerepek: admin/szülő/gyerek, szerveroldali adat-elhatárolással.
+ Kikapcsolva a belső hálózat a védelmi vonal; a profilválasztó csak kliensoldali kényelem.
+ Élesben **HTTPS/reverse proxy** javasolt. Ha a config **meglévő, de
+ olvashatatlan/érvénytelen**, a védett végpontok **503**-at adnak (fail-closed);
+ hiányzó confignál nincs beállítva.
 - **Személyes adatok:** gyermeknevek, jegyek, üzenetek. Ezek a saját szerveren maradnak.
 - **Profilválasztó:** kliensoldali kényelmi beállítás (`localStorage`), **nem**
   hitelesítés és **nem** jogosultsági határ; a testvérek adatai bármikor átválthatók.

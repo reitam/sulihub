@@ -9,7 +9,6 @@ import threading
 import re
 import io
 import hashlib
-import hmac
 import csv
 import socket
 import time
@@ -43,17 +42,26 @@ app = Flask(__name__)
 def _auth_guard():
     """Belépés (Kaneo #171) — **konfigból kapcsolható** (`AUTH.FIOKOK`, alap: ki).
 
-    - `AUTH.FIOKOK` ki: a régi viselkedés (nyitott, vagy a `AUTH.ENABLED` basic auth)
-      — a #169 profilválasztó marad;
+    - `AUTH.FIOKOK` ki: nincs belépés — a #169 profilválasztó marad;
     - `AUTH.FIOKOK` be: session-ös belépés. A gyerek csak a saját adatait éri el,
       a szülő minden gyereket, az adminisztratív végpontok admin-only.
-    A `/health` és a statikus fájlok mindig nyitottak.
+    A `/health` és (fiók-módban) a statikus fájlok mindig nyitottak.
+
+    **Fail-closed (#137 elve):** ha a `config.json` **létezik, de olvashatatlan
+    vagy érvénytelen**, a védett végpontok **503**-at adnak — egy elrontott config
+    így nem kapcsolja ki csendben a belépést, és nem nyitja ki az adatokat.
     """
     if request.path == "/health":
         return None
-    if not kreta_felhasznalok.fiokok_engedelyezve():
-        # A régi út: nyitott vagy basic auth (a static fájlokat is védi, ahogy eddig).
-        return _basic_auth_check()
+    try:
+        config = load_config_strict()
+    except ConfigError as exc:
+        return Response(f"Beállítási hiba: {exc}", 503)
+    auth_cfg = config.get("AUTH")
+    if auth_cfg is not None and not isinstance(auth_cfg, dict):
+        return Response("Beállítási hiba: az AUTH blokk nem JSON-objektum.", 503)
+    if not kreta_felhasznalok.fiokok_engedelyezve(config):
+        return None   # nincs fiók-mód: a #169 profilválasztó (nyitott felület)
     if request.path.startswith("/static/"):
         return None   # a login oldal CSS-e/JS-e belépés nélkül is kell
     if request.path == "/belepes" or request.path.startswith("/belepes/"):
@@ -76,43 +84,6 @@ def _nincs_jogosultsag():
     if request.path.startswith("/api/"):
         return jsonify({"error": "Nincs jogosultság."}), 403
     abort(403)
-
-
-def _basic_auth_check():
-    """Opcionális basic auth (Kaneo #16); a `/health` végpont kivétel.
-
-    #137: ha a config hiányzik/olvashatatlan/érvénytelen, **fail-closed**:
-    a védett végpontok 503-at adnak, nem kapcsolja ki csendben az authot.
-    """
-    if request.path == "/health":
-        return None
-    try:
-        config = load_config_strict()
-    except ConfigError as exc:
-        return Response(f"Beállítási hiba: {exc}", 503)
-    cfg = config.get("AUTH") or {}
-    if not isinstance(cfg, dict):
-        return Response("Beállítási hiba: az AUTH blokk nem JSON-objektum.", 503)
-    if not cfg.get("ENABLED"):
-        return None
-    auth = request.authorization
-    username = str(cfg.get("USERNAME") or "")
-    password_hash = str(cfg.get("PASSWORD_HASH") or "")
-    password_plain = str(cfg.get("PASSWORD") or "")
-    valid = bool(auth and username and auth.username == username)
-    if valid:
-        if password_hash:
-            valid = check_password_hash(password_hash, auth.password or "")
-        else:
-            valid = bool(password_plain) and hmac.compare_digest(
-                password_plain, auth.password or "")
-    if not valid:
-        return Response(
-            "Bejelentkezés szükséges.",
-            401,
-            {"WWW-Authenticate": 'Basic realm="SuliHub", charset="UTF-8"'},
-        )
-    return None
 
 
 # ── Útvonalak ────────────────────────────────────────────────────────────────

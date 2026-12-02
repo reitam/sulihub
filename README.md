@@ -185,8 +185,8 @@ Alapból **nincs belépés** — a profilválasztó működik. Ha a `config.json
  a sajátját (a jelenlegi jelszó megadásával); az **admin** a Fiókok oldalon bármelyik
  fiókhoz adhat új jelszót (kulcs ikon vagy szerkesztés). A jelszó sosem olvasható vissza.
 - Ha kizáródsz: `python tools/felhasznalo.py --lista` / `--reset <felhasználónév>`.
-- A régi `AUTH.ENABLED` (basic auth) megmarad globális vészhelyzeti kapunak; a
- használathoz a `config.json`-ban kell bekapcsolni.
+- A belépés kikapcsolásához a `config.json`-ban `AUTH.FIOKOK: false` (a fiókok
+ megmaradnak, a profilválasztó veszi át a helyüket).
 
 ### 📊 Iskolai események
 - DataTables táblázat: szűrés gyermek, típus, tantárgy, aktív/lejárt, dátumtartomány szerint;
@@ -601,9 +601,9 @@ curl http://127.0.0.1:8085/health
 - A `config.json` (jelszavak) és az adatbázis a data köteten, nem verziózott.
 - Az ntfy-re csak állapotinformáció megy; diáknév alapból nem. A topic neve „jelszóként"
  működik — használj hosszú, véletlen nevet.
-- Ha a hálózat kiterjed: basic auth vagy reverse proxy javasolt. A meglévő, de
- hibás/olvashatatlan config esetén a védett végpontok 503-at adnak
- (fail-closed); hiányzó confignál az auth nincs beállítva.
+- Ha a hálózat kiterjed: a fiók-alapú belépés (`AUTH.FIOKOK: true`) vagy reverse
+ proxy javasolt. A meglévő, de hibás/olvashatatlan config esetén a védett
+ végpontok 503-at adnak (fail-closed); hiányzó confignál nincs beállítva.
 
 ---
 
