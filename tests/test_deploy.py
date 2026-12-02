@@ -126,6 +126,16 @@ ok("api_tokens.json" in ignored, "az api_tokens.json (tokenek) ki van zárva a k
 ok({".opencode", "poc", "tools"} <= ignored,
    "a fejlesztői mappák (.opencode, poc, tools) ki vannak zárva a képből")
 
+print("\n3a) compose: az NTFY env-ek csak pass-through (nincs beépített default)")
+for kulcs in ("NTFY_TOPIC", "NTFY_URL", "NTFY_NOTIFY_NEW", "NTFY_NOTIFY_SUCCESS",
+              "NTFY_INCLUDE_NAMES"):
+    ok(bool(re.search(rf"^\s*-\s*{kulcs}\s*$", compose, re.M)),
+       f"{kulcs} pass-through a compose-ban")
+ok(not re.search(r"NTFY_URL=\$\{NTFY_URL", compose),
+   "a compose nem ad beépített NTFY_URL defaultot (Kaneo #172)")
+ok(not re.search(r"NTFY_INCLUDE_NAMES=\$\{NTFY_INCLUDE_NAMES", compose),
+   "a compose nem ad beépített NTFY_INCLUDE_NAMES defaultot")
+
 print("\n3b) deploy.ps1: csak a futásidejű fájlok mennek fel")
 deploy_path = ROOT / "deploy.ps1"
 if not deploy_path.exists():

@@ -1049,6 +1049,11 @@ változók felülírhatják őket. Elsőbbség:
 | `KRETA_SQLITE_WAL` | `0` | WAL mód (a FUSE kötet miatt alapból ki) |
 | `KRETA_SYNC_MIN_RATIO` | `0.5` | Adatvédelmi küszöb a teljes cserés mentésnél (lásd 3.2.2); `0` = kikapcsolva |
 
+> Az `NTFY_*` változókat a compose **csak akkor** adja át a konténernek, ha a
+> `.env`-ben tényleg szerepelnek. Így az admin felület csak a valóban beállított
+> env-eknél jelez „környezeti változó írja felül” állapotot, a többi értéket a
+> `config.json` / a felület adja.
+
 ### 6.3. Felületi beállítások (`app_meta`)
 
 A 6.1 táblázat skalár beállításai az admin **Beállítások** oldalán is

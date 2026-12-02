@@ -22,11 +22,15 @@ services:
     environment:
       - TZ=Europe/Budapest
       - APP_ENVIRONMENT=${APP_ENVIRONMENT:-PROD}
-      # ntfy push (opcionális) — a .env-ből vagy a config.json NTFY blokkjából
-      - NTFY_TOPIC=${NTFY_TOPIC:-}
-      - NTFY_URL=${NTFY_URL:-https://ntfy.sh}
-      - NTFY_NOTIFY_SUCCESS=${NTFY_NOTIFY_SUCCESS:-1}
-      - NTFY_INCLUDE_NAMES=${NTFY_INCLUDE_NAMES:-0}
+      # ntfy push (opcionális) — CSAK azt adjuk át a konténernek, ami a .env-ben
+      # tényleg szerepel (Kaneo #172). Korábban a compose beépített defaultot adott
+      # (NTFY_URL=https://ntfy.sh stb.), ezért az admin felület tévesen „környezeti
+      # változó írja felül” jelzést mutatott, és felülírta a config.json/UI értékét.
+      - NTFY_TOPIC
+      - NTFY_URL
+      - NTFY_NOTIFY_NEW
+      - NTFY_NOTIFY_SUCCESS
+      - NTFY_INCLUDE_NAMES
       # App-szintű beállítások — KIZÁRÓLAG konténerbeli, fix értékek!
       # (A .env-be SOHA ne kerüljön DATA_DIR / BACKUP_DIR / KRETA_DATA_DIR
       #  host-útvonal: az a RabbitApp 2026-10-27-i „üres db” incidensét okozta.
