@@ -160,6 +160,10 @@ belépést (a config minden kérésnél újraolvasódik → **újraindítás né
   deaktiválás. Első indításkor a `/belepes` oldal az **első admin** létrehozását
   kínálja. API: `GET/POST /api/felhasznalok`, `PUT /api/felhasznalok/<id>`,
   `POST /api/felhasznalok/<id>/jelszo` — mind admin-only.
+- **Saját jelszó:** `/jelszo` (minden belépett fiók; a jelenlegi jelszó
+  ellenőrzésével) — a fejléc menü „Jelszóváltás” pontja. Sikeres váltás után a
+  fiók többi munkamenete kilép, a mostani megmarad. Az admin a Fiókok oldalon
+  bármelyik fióknak adhat új jelszót (a régi megadása nélkül).
 - **Break-glass:** `tools/felhasznalo.py --lista|--letrehoz|--reset|--deaktival`
   (a napi kezelés a felület; a CLI csak ha kizáródtál).
 - **Korlátok:** nincs regisztráció/e-mail/OAuth/2FA/PIN, nincs jelszó-emlékeztető;

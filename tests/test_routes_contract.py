@@ -80,6 +80,7 @@ EXPECTED_RULES = [
     # Fiókok (Kaneo #171)
     ("/belepes", ["GET", "POST"]),
     ("/belepes/elso-admin", ["POST"]),
+    ("/jelszo", ["GET", "POST"]),
     ("/kilepes", ["POST"]),
     ("/felhasznalok", ["GET"]),
     ("/api/felhasznalok", ["GET", "POST"]),

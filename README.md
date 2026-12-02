@@ -181,6 +181,9 @@ Alapból **nincs belépés** — a profilválasztó működik. Ha a `config.json
  olvasható vissza**, csak beállítható).
 - A jelszóváltás a fiók többi munkamenetét kilépteti; az utolsó aktív admin nem
  deaktiválható. A szülő/admin továbbra is kapja a napi összefoglalót és a push-t.
+- **Jelszó:** mindenki a fejléc menü **Jelszóváltás** pontjával (`/jelszo`) cserélheti
+ a sajátját (a jelenlegi jelszó megadásával); az **admin** a Fiókok oldalon bármelyik
+ fiókhoz adhat új jelszót (kulcs ikon vagy szerkesztés). A jelszó sosem olvasható vissza.
 - Ha kizáródsz: `python tools/felhasznalo.py --lista` / `--reset <felhasználónév>`.
 - A régi `AUTH.ENABLED` (basic auth) megmarad globális vészhelyzeti kapunak; a
  használathoz a `config.json`-ban kell bekapcsolni.

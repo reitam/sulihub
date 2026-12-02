@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jelszóváltás – SuliHub</title>
+<link rel="icon" type="image/png" href="{{ url_for('static', filename='img/sulihub-favicon.png') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='vendor/bootstrap/5.3.0/bootstrap.min.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='vendor/fontawesome/6.4.0/css/all.min.css') }}">
+<style>
+    body {
+        min-height: 100vh; display: flex; align-items: center; justify-content: center;
+        background: linear-gradient(180deg, #f4f8ff 0%, #e8f0fb 100%);
+        font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+        padding: 1rem;
+    }
+    .jelszo-kartya {
+        width: 100%; max-width: 430px; background: #fff; border: 1px solid #e3ebf7;
+        border-radius: 16px; box-shadow: 0 10px 30px rgba(13, 110, 253, .10);
+        padding: 1.6rem 1.5rem 1.4rem;
+    }
+    .jelszo-cim { font-weight: 700; color: #0b2a6b; font-size: 1.1rem; }
+</style>
+</head>
+<body>
+<div class="jelszo-kartya">
+    <div class="d-flex align-items-center gap-2 mb-3">
+        <img src="{{ url_for('static', filename='img/sulihub-logo.png') }}" alt="SuliHub" style="width: 104px; height: auto;">
+        <div class="ms-auto text-end small">
+            <div class="fw-semibold">{{ felhasznalo.nev }}</div>
+            <div class="text-muted">{{ felhasznalo_szerep }}</div>
+        </div>
+    </div>
+    <div class="jelszo-cim mb-3"><i class="fa-solid fa-key me-2"></i>Jelszóváltás</div>
+
+    {% if siker %}
+    <div class="alert alert-success py-2 px-3 small" role="status">
+        <i class="fa-solid fa-circle-check me-1"></i>{{ siker }}
+    </div>
+    {% endif %}
+    {% if hiba %}
+    <div class="alert alert-danger py-2 px-3 small" role="alert">
+        <i class="fa-solid fa-circle-exclamation me-1"></i>{{ hiba }}
+    </div>
+    {% endif %}
+
+    <form method="post" action="{{ url_for('jelszo') }}" autocomplete="off">
+        <div class="mb-2">
+            <label class="form-label small fw-semibold" for="regi">Jelenlegi jelszó</label>
+            <input class="form-control" id="regi" name="regi" type="password" required
+                   autocomplete="current-password" autofocus>
+        </div>
+        <div class="mb-2">
+            <label class="form-label small fw-semibold" for="uj">Új jelszó</label>
+            <input class="form-control" id="uj" name="uj" type="password" required minlength="8"
+                   autocomplete="new-password">
+            <div class="form-text">Legalább 8 karakter.</div>
+        </div>
+        <div class="mb-3">
+            <label class="form-label small fw-semibold" for="uj2">Új jelszó mégegyszer</label>
+            <input class="form-control" id="uj2" name="uj2" type="password" required minlength="8"
+                   autocomplete="new-password">
+        </div>
+        <div class="d-flex gap-2">
+            <a href="{{ url_for('pages.index') }}" class="btn btn-outline-secondary flex-fill">
+                <i class="fa-solid fa-arrow-left me-1"></i>Vissza
+            </a>
+            <button class="btn btn-primary flex-fill" type="submit">
+                <i class="fa-solid fa-check me-1"></i>Jelszó mentése
+            </button>
+        </div>
+    </form>
+
+    <p class="text-muted small mt-3 mb-0">
+        A jelszóváltás után a fiók <strong>többi eszközén</strong> a munkamenet kilép; ezen az eszközön
+        belépve maradsz.
+    </p>
+</div>
+</body>
+</html>

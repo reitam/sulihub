@@ -291,6 +291,44 @@ def kilepes():
                     else url_for("pages.index"))
 
 
+@app.route("/jelszo", methods=["GET", "POST"])
+def jelszo():
+    """Saját jelszó váltása (bármely belépett fiók) — Kaneo #171.
+
+    A jelenlegi jelszó ellenőrzése után állítja az újat; a fiók **többi**
+    munkamenete érvénytelenné válik, a mostani (ezen az eszközön) megmarad.
+    """
+    if not kreta_felhasznalok.fiokok_engedelyezve():
+        abort(404)
+    user = kreta_felhasznalok.current_user()
+    if not user:
+        return redirect(url_for("belepes", next=request.full_path))
+    hiba = ""
+    if request.method == "POST":
+        regi = request.form.get("regi", "")
+        uj = request.form.get("uj", "")
+        uj2 = request.form.get("uj2", "")
+        if not check_password_hash(user["jelszo_hash"], regi):
+            hiba = "A jelenlegi jelszó nem megfelelő."
+        elif uj != uj2:
+            hiba = "A két új jelszó nem egyezik."
+        elif len(uj) < kreta_felhasznalok.MIN_JELSZO:
+            hiba = f"A jelszó legalább {kreta_felhasznalok.MIN_JELSZO} karakter legyen."
+        elif uj == regi:
+            hiba = "Az új jelszó ne egyezzen a jelenlegivel."
+        else:
+            try:
+                kreta_felhasznalok.set_password(user["id"], uj)
+            except ValueError as exc:
+                hiba = str(exc)
+            else:
+                # A saját session frissítése (a jelszó-ujjlenyomat változik).
+                kreta_felhasznalok.login_session(kreta_felhasznalok.get_user(user["id"]))
+                return redirect(url_for("jelszo", kesz=1))
+    siker = "A jelszó megváltozott." if request.args.get("kesz") else ""
+    return render_template("jelszo.html", hiba=hiba, siker=siker), (400 if hiba else 200)
+
+
 def _felhasznalo_json(user: dict) -> dict:
     return {
         "id": user["id"],
