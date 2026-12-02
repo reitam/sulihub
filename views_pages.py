@@ -7,7 +7,7 @@ az URL változatlan.
 """
 import os
 
-from flask import render_template
+from flask import g, render_template
 
 from kreta_db import get_db_connection
 from kreta_paths import DB_FILE
@@ -20,6 +20,7 @@ bp = make_bp("pages")
 def index():
     config = load_config()
     global_enable_rewards = config.get("ENABLE_REWARDS", True)
+    felhasznalo = getattr(g, "felhasznalo", None)
 
     # Profilválasztóhoz (Kaneo #169): csak az aktív diákok, config-sorrendben,
     # név szerint deduplikálva. A lista hossza tetszőleges (2–10+).
@@ -30,6 +31,12 @@ def index():
         nev = str(student.get("diak_nev") or "").strip()
         if nev and nev not in profilok:
             profilok.append(nev)
+
+    # Fiók-alapú belépés (#171): a gyerek-szerep csak a saját diákját látja,
+    # és nincs profilválasztó (a szerver amúgy is a saját adataira szűr).
+    gyerek_fiok = bool(felhasznalo and felhasznalo.get("szerep") == "gyerek")
+    if gyerek_fiok:
+        profilok = []
 
     if not os.path.exists(DB_FILE):
         diakok, tipusok, tantargyak = [], [], []
@@ -64,12 +71,17 @@ def index():
 
         conn.close()
 
+    if gyerek_fiok:
+        sajat = str(felhasznalo.get("diak_nev") or "").strip()
+        diakok = [sajat] if sajat else []
+
     return render_template(
         "index.html", 
         diakok=diakok, 
         tipusok=tipusok, 
         tantargyak=tantargyak,
         profilok=profilok,
+        felhasznalo=felhasznalo,
         global_enable_rewards=global_enable_rewards,
         app_version=get_app_version()
     )

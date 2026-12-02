@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Belépés – SuliHub</title>
+<link rel="icon" type="image/png" href="{{ url_for('static', filename='img/sulihub-favicon.png') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='vendor/bootstrap/5.3.0/bootstrap.min.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='vendor/fontawesome/6.4.0/css/all.min.css') }}">
+<style>
+    body {
+        min-height: 100vh; display: flex; align-items: center; justify-content: center;
+        background: linear-gradient(180deg, #f4f8ff 0%, #e8f0fb 100%);
+        font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+        padding: 1rem;
+    }
+    .belepes-kartya {
+        width: 100%; max-width: 420px; background: #fff; border: 1px solid #e3ebf7;
+        border-radius: 16px; box-shadow: 0 10px 30px rgba(13, 110, 253, .10);
+        padding: 1.6rem 1.5rem 1.4rem;
+    }
+    .belepes-logo { display: block; margin: 0 auto .6rem; width: 132px; height: auto; }
+    .belepes-cim { text-align: center; font-weight: 700; color: #0b2a6b; font-size: 1.15rem; }
+    .belepes-alcim { text-align: center; color: #6c757d; font-size: .85rem; margin-bottom: 1.2rem; }
+    .belepes-lablec { text-align: center; color: #94a3b8; font-size: .74rem; margin-top: 1rem; }
+</style>
+</head>
+<body>
+<div class="belepes-kartya">
+    <img src="{{ url_for('static', filename='img/sulihub-logo.png') }}" alt="SuliHub" class="belepes-logo">
+    <div class="belepes-cim">SuliHub</div>
+    <div class="belepes-alcim">KRÉTA adatok egy helyen</div>
+
+    {% if hiba %}
+    <div class="alert alert-danger py-2 px-3 small" role="alert">
+        <i class="fa-solid fa-circle-exclamation me-1"></i>{{ hiba }}
+    </div>
+    {% endif %}
+
+    {% if elso_admin %}
+    <p class="small text-muted">
+        Még nincs fiók. Hozd létre az <strong>első admin</strong> fiókot — utána a
+        <em>Fiókok</em> oldalon veheted fel a diák- és a további felnőttfiókokat.
+    </p>
+    <form method="post" action="{{ url_for('belepes_elso_admin') }}" autocomplete="off">
+        <div class="mb-2">
+            <label class="form-label small fw-semibold" for="nev">Név</label>
+            <input class="form-control" id="nev" name="nev" required maxlength="80"
+                   placeholder="pl. Anya" autocomplete="off">
+        </div>
+        <div class="mb-2">
+            <label class="form-label small fw-semibold" for="felhasznalonev">Felhasználónév</label>
+            <input class="form-control" id="felhasznalonev" name="felhasznalonev" required
+                   maxlength="32" pattern="[A-Za-z0-9._-]{3,32}" autocomplete="username"
+                   placeholder="pl. anya">
+        </div>
+        <div class="mb-2">
+            <label class="form-label small fw-semibold" for="jelszo">Jelszó</label>
+            <input class="form-control" id="jelszo" name="jelszo" type="password" required
+                   minlength="8" autocomplete="new-password">
+        </div>
+        <div class="mb-3">
+            <label class="form-label small fw-semibold" for="jelszo2">Jelszó mégegyszer</label>
+            <input class="form-control" id="jelszo2" name="jelszo2" type="password" required
+                   minlength="8" autocomplete="new-password">
+        </div>
+        <button class="btn btn-primary w-100" type="submit">
+            <i class="fa-solid fa-user-shield me-2"></i>Admin létrehozása
+        </button>
+    </form>
+    {% else %}
+    <form method="post" action="{{ url_for('belepes') }}{% if next %}?next={{ next|urlencode }}{% endif %}" autocomplete="on">
+        <div class="mb-2">
+            <label class="form-label small fw-semibold" for="felhasznalonev">Felhasználónév</label>
+            <input class="form-control" id="felhasznalonev" name="felhasznalonev" required
+                   maxlength="32" autocomplete="username" autofocus>
+        </div>
+        <div class="mb-3">
+            <label class="form-label small fw-semibold" for="jelszo">Jelszó</label>
+            <input class="form-control" id="jelszo" name="jelszo" type="password" required
+                   autocomplete="current-password">
+        </div>
+        <div class="form-check mb-3">
+            <input class="form-check-input" type="checkbox" id="maradok" name="maradok" checked>
+            <label class="form-check-label small" for="maradok">Maradjak bejelentkezve</label>
+        </div>
+        <button class="btn btn-primary w-100" type="submit">
+            <i class="fa-solid fa-right-to-bracket me-2"></i>Belépés
+        </button>
+    </form>
+    {% endif %}
+
+    <div class="belepes-lablec">v{{ app_version }} · SuliHub</div>
+</div>
+</body>
+</html>

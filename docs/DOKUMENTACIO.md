@@ -130,6 +130,45 @@ felület (kék szöveg/ikon + alsó kék vonal). A fülek semleges szürkék; cs
   nincs több eszköz közti szinkron, és böngészőadat-törlés után újra kérdez.
   A push/digest továbbra is **globális**, a profil nem szűri azokat.
 
+### 2.3.2. Fiókok — opcionális belépés (#171)
+
+A profilválasztó **kliensoldali** kényelmi szűrő. Ha valódi elhatárolás kell, a
+`config.json`-ban az **`AUTH.FIOKOK: true`** kapcsoló bekapcsolja a fiók-alapú
+belépést (a config minden kérésnél újraolvasódik → **újraindítás nélkül** érvényes;
+`false` esetén a fiókok megmaradnak a DB-ben, de nem kellenek — a #169 marad).
+
+- **Adatmodell (séma v8):** `felhasznalok` (`felhasznalonev` egyedi, `jelszo_hash`
+  scrypt, `nev`, `szerep`, `diak_nev`, `aktiv`, `letrehozva/letrehozta/modositva`,
+  `utolso_belepes`). A meglévő adatok `diak_nev` kulcsúak maradnak — nincs átírás.
+- **Szerepek:** `admin` (minden gyerek + fiókkezelés), `szulo` (minden gyerek, nincs
+  fiókkezelés), `gyerek` (csak a saját `diak_nev`-e). Egy diához legfeljebb egy aktív
+  gyerek-fiók; az utolsó aktív admin nem deaktiválható/le nem fokozható.
+- **Session:** Flask aláírt süti (`HttpOnly`, `SameSite=Lax`, 30 nap rolling), a
+  `SECRET_KEY` a data köteten (`secret_key`). A session a jelszó-hash ujjlenyomatát
+  is tárolja: **jelszóváltáskor a többi munkamenet kijelentkezik**.
+- **Kapu (`before_request`):** `AUTH.FIOKOK` be + van aktív fiók → session nélkül
+  csak `/health`, `/belepes`, `/static/*` érhető el (oldal: 302 a loginra, API: 401).
+  Admin-only: `/api/felhasznalok*`, `/felhasznalok`; „nem gyerek”: `/api/sync*`,
+  `/api/logs*`, `/api/ntfy*`, `/api/digest*`. A régi `AUTH.ENABLED` basic auth a
+  kikapcsolt fiók-módban marad érvényben (fail-closed, lásd 3.2).
+- **Adat-elhatárolás:** `diak_szuro()` a 16 `diak`-paraméteres végponton (üres kérés
+  gyereknél a **saját** diákra szűkül, tiltott név → **403**), `biztos_diak()` a
+  sor-alapú írásoknál (kész jelölés, üzenet olvasott, megjegyzés, kifizetés,
+  naptár-info/ICS, saját órarend). A megjegyzés diákja gyereknél a sajátja.
+- **Admin felület:** `/felhasznalok` (admin): lista, létrehozás (diák/felnőtt),
+  szerkesztés, jelszó-beállítás (a jelszó **soha** nem megy vissza a kliensre),
+  deaktiválás. Első indításkor a `/belepes` oldal az **első admin** létrehozását
+  kínálja. API: `GET/POST /api/felhasznalok`, `PUT /api/felhasznalok/<id>`,
+  `POST /api/felhasznalok/<id>/jelszo` — mind admin-only.
+- **Break-glass:** `tools/felhasznalo.py --lista|--letrehoz|--reset|--deaktival`
+  (a napi kezelés a felület; a CLI csak ha kizáródtál).
+- **Korlátok:** nincs regisztráció/e-mail/OAuth/2FA/PIN, nincs jelszó-emlékeztető;
+  a `AUTH.FIOKOK` kapcsoló fájlból állítható; a push/digest továbbra is globális
+  (a szülők topicja), a gyerekek nem kapnak push-t. A belépés a Tailscale/LAN
+  hálózati határ **második** rétege, nem az egyetlen védelem.
+- **Tesztek:** `tests/test_felhasznalok.py` (kapcsoló, bootstrap, szerepek, 403-ak,
+  jelszóváltás, lockout, belépés-korlátozás).
+
 ### 2.4. Mobil használat (telefon)
 
 A felület **mobilra is optimalizált** (Redmi 12/13/14 méret, ~393 CSS px):

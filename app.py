@@ -1,4 +1,5 @@
 from flask import Flask, render_template, request, jsonify, send_from_directory, make_response, Response
+from flask import g, redirect, url_for, abort, session
 import sqlite3
 import os
 import sys
@@ -39,8 +40,46 @@ app = Flask(__name__)
 
 
 @app.before_request
-def _basic_auth_guard():
-    """Opcionális basic auth (Kaneo #16); a /health végpont kivétel.
+def _auth_guard():
+    """Belépés (Kaneo #171) — **konfigból kapcsolható** (`AUTH.FIOKOK`, alap: ki).
+
+    - `AUTH.FIOKOK` ki: a régi viselkedés (nyitott, vagy a `AUTH.ENABLED` basic auth)
+      — a #169 profilválasztó marad;
+    - `AUTH.FIOKOK` be: session-ös belépés. A gyerek csak a saját adatait éri el,
+      a szülő minden gyereket, az adminisztratív végpontok admin-only.
+    A `/health` és a statikus fájlok mindig nyitottak.
+    """
+    if request.path == "/health":
+        return None
+    if not kreta_felhasznalok.fiokok_engedelyezve():
+        # A régi út: nyitott vagy basic auth (a static fájlokat is védi, ahogy eddig).
+        return _basic_auth_check()
+    if request.path.startswith("/static/"):
+        return None   # a login oldal CSS-e/JS-e belépés nélkül is kell
+    if request.path == "/belepes" or request.path.startswith("/belepes/"):
+        return None
+    user = kreta_felhasznalok.current_user()
+    if user is None:
+        if request.path.startswith("/api/"):
+            return jsonify({"error": "Bejelentkezés szükséges."}), 401
+        return redirect(url_for("belepes", next=request.full_path))
+    g.felhasznalo = user
+    if request.path.startswith(ADMIN_UTAK) and user["szerep"] != "admin":
+        return _nincs_jogosultsag()
+    if request.path.startswith(SZULO_UTAK) and user["szerep"] == "gyerek":
+        return _nincs_jogosultsag()
+    return None
+
+
+def _nincs_jogosultsag():
+    """Egységes 403: API-n JSON, oldalon Flask-hibaoldal."""
+    if request.path.startswith("/api/"):
+        return jsonify({"error": "Nincs jogosultság."}), 403
+    abort(403)
+
+
+def _basic_auth_check():
+    """Opcionális basic auth (Kaneo #16); a `/health` végpont kivétel.
 
     #137: ha a config hiányzik/olvashatatlan/érvénytelen, **fail-closed**:
     a védett végpontok 503-at adnak, nem kapcsolja ki csendben az authot.
@@ -106,6 +145,21 @@ from kreta_settings import (  # noqa: E402
     load_config_strict,
 )
 
+# Fiók-alapú belépés (Kaneo #171) — konfig-kapcsoló: `AUTH.FIOKOK`.
+import kreta_felhasznalok  # noqa: E402
+
+# Az aláírt süti kulcsa a data köteten él, hogy újraindítás után is érvényes legyen.
+app.secret_key = kreta_felhasznalok.secret_key()
+app.config.update(
+    SESSION_COOKIE_HTTPONLY=True,
+    SESSION_COOKIE_SAMESITE="Lax",
+    PERMANENT_SESSION_LIFETIME=timedelta(days=30),
+)
+
+# Szerep-kapu: admin-only (fiókkezelés) és „nem gyerek” (üzemeltetés) útvonalak.
+ADMIN_UTAK = ("/api/felhasznalok", "/felhasznalok")
+SZULO_UTAK = ("/api/sync", "/api/logs", "/api/ntfy", "/api/digest")
+
 # Közös nézet-segédek (KRÉ-14 #94) — a blueprintek és a még itt maradó route-ok közösen.
 from views_common import (  # noqa: E402
     _date_range_from_request, _has_tanev_column, _is_keses, _month_bounds,
@@ -131,6 +185,203 @@ from views_pages import bp as _pages_bp  # noqa: E402
 for _bp in (_pages_bp, _events_bp, _orarend_bp, _messages_bp, _absences_bp,
             _stats_bp, _rewards_bp, _exports_bp, _search_bp):
     app.register_blueprint(_bp)
+
+
+# ── Fiókok: belépés / kilépés / admin felület (Kaneo #171) ───────────────────
+# A `AUTH.FIOKOK` mesterkapcsoló kikapcsolt állapotában ezek a végpontok nem
+# élnek (a /belepes a főoldalra irányít, a /felhasznalok 404).
+_LOGIN_HIBAK: dict[tuple[str, str], list] = {}
+LOGIN_MAX_PROBA = 5
+LOGIN_ZAR_MP = 30
+
+
+def _biztonsagos_next(cel: str) -> str:
+    """Csak relatív útvonalra irányítunk vissza (nyílt átirányítás ellen)."""
+    cel = str(cel or "").strip()
+    if cel.startswith("/") and not cel.startswith("//"):
+        return cel
+    return url_for("pages.index")
+
+
+def _login_korlatozas(ip: str, felhasznalonev: str) -> int:
+    """Egyszerű belépés-korlátozás; visszaadja a hátralévő zárolási másodperceket."""
+    kulcs = (ip, (felhasznalonev or "").strip().lower())
+    allapot = _LOGIN_HIBAK.get(kulcs)
+    if not allapot:
+        return 0
+    if allapot[1] and time.time() < allapot[1]:
+        return int(allapot[1] - time.time()) + 1
+    return 0
+
+
+def _login_hiba(ip: str, felhasznalonev: str) -> None:
+    kulcs = (ip, (felhasznalonev or "").strip().lower())
+    allapot = _LOGIN_HIBAK.setdefault(kulcs, [0, 0])
+    allapot[0] += 1
+    if allapot[0] >= LOGIN_MAX_PROBA:
+        allapot[0] = 0
+        allapot[1] = time.time() + LOGIN_ZAR_MP
+
+
+def _login_ok(ip: str, felhasznalonev: str) -> None:
+    _LOGIN_HIBAK.pop((ip, (felhasznalonev or "").strip().lower()), None)
+
+
+@app.route("/belepes", methods=["GET", "POST"])
+def belepes():
+    """Belépő oldal; fiók nélkül az első admin létrehozása (bootstrap)."""
+    if not kreta_felhasznalok.fiokok_engedelyezve():
+        return redirect(url_for("pages.index"))
+    if kreta_felhasznalok.current_user():
+        return redirect(url_for("pages.index"))
+    elso_admin = not kreta_felhasznalok.has_active_users()
+    hiba = ""
+    if request.method == "POST" and not elso_admin:
+        felhasznalonev = request.form.get("felhasznalonev", "")
+        jelszo = request.form.get("jelszo", "")
+        varakozas = _login_korlatozas(request.remote_addr or "", felhasznalonev)
+        if varakozas:
+            hiba = f"Túl sok hibás próba. Próbáld újra {varakozas} másodperc múlva."
+        else:
+            user = kreta_felhasznalok.check_login(felhasznalonev, jelszo)
+            if user:
+                _login_ok(request.remote_addr or "", felhasznalonev)
+                kreta_felhasznalok.login_session(user)
+                if request.form.get("maradok"):
+                    session.permanent = True
+                return redirect(_biztonsagos_next(request.args.get("next")))
+            _login_hiba(request.remote_addr or "", felhasznalonev)
+            hiba = "Hibás felhasználónév vagy jelszó."
+    return render_template("belepes.html", hiba=hiba, elso_admin=elso_admin,
+                           next=request.args.get("next") or "",
+                           app_version=get_app_version()), (401 if hiba else 200)
+
+
+@app.post("/belepes/elso-admin")
+def belepes_elso_admin():
+    """Első admin fiók létrehozása (csak ha még nincs aktív fiók)."""
+    if not kreta_felhasznalok.fiokok_engedelyezve():
+        abort(404)
+    if kreta_felhasznalok.has_active_users():
+        abort(404)
+    nev = request.form.get("nev", "").strip()
+    felhasznalonev = request.form.get("felhasznalonev", "").strip()
+    jelszo = request.form.get("jelszo", "")
+    jelszo2 = request.form.get("jelszo2", "")
+    hiba = ""
+    if jelszo != jelszo2:
+        hiba = "A két jelszó nem egyezik."
+    else:
+        try:
+            uid = kreta_felhasznalok.create_user(
+                felhasznalonev, nev, "admin", jelszo, letrehozta="bootstrap")
+        except ValueError as exc:
+            hiba = str(exc)
+        else:
+            kreta_felhasznalok.login_session(kreta_felhasznalok.get_user(uid))
+            return redirect(url_for("pages.index"))
+    return render_template("belepes.html", hiba=hiba, elso_admin=True,
+                           app_version=get_app_version()), 400
+
+
+@app.post("/kilepes")
+def kilepes():
+    kreta_felhasznalok.logout_session()
+    return redirect(url_for("belepes") if kreta_felhasznalok.fiokok_engedelyezve()
+                    else url_for("pages.index"))
+
+
+def _felhasznalo_json(user: dict) -> dict:
+    return {
+        "id": user["id"],
+        "felhasznalonev": user["felhasznalonev"],
+        "nev": user["nev"],
+        "szerep": user["szerep"],
+        "szerep_nev": kreta_felhasznalok.SZEREP_NEV.get(user["szerep"], user["szerep"]),
+        "diak_nev": user.get("diak_nev") or "",
+        "aktiv": bool(user["aktiv"]),
+        "letrehozva": user.get("letrehozva") or "",
+        "utolso_belepes": user.get("utolso_belepes") or "",
+    }
+
+
+@app.get("/felhasznalok")
+def felhasznalok_page():
+    """Admin felület: fiókok kezelése (csak admin; a kapu is védi)."""
+    if not kreta_felhasznalok.fiokok_engedelyezve():
+        abort(404)
+    return render_template("felhasznalok.html",
+                           diakok=kreta_felhasznalok.active_students(),
+                           szerepek=kreta_felhasznalok.SZEREP_NEV,
+                           app_version=get_app_version())
+
+
+@app.route("/api/felhasznalok", methods=["GET", "POST"])
+def api_felhasznalok():
+    """GET: fiókok listája; POST: új fiók (admin-only, a kapu védi)."""
+    if request.method == "GET":
+        return jsonify({
+            "felhasznalok": [_felhasznalo_json(u) for u in kreta_felhasznalok.list_users()],
+            "diakok": kreta_felhasznalok.active_students(),
+            "szerepek": kreta_felhasznalok.SZEREP_NEV,
+        })
+    data = request.get_json(silent=True) or {}
+    try:
+        uid = kreta_felhasznalok.create_user(
+            data.get("felhasznalonev"), data.get("nev"), data.get("szerep"),
+            data.get("jelszo"), data.get("diak_nev"),
+            bool(data.get("aktiv", True)),
+            letrehozta=(g.get("felhasznalo") or {}).get("felhasznalonev"))
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+    return jsonify({"status": "ok", "id": uid})
+
+
+@app.put("/api/felhasznalok/<int:uid>")
+def api_felhasznalok_modosit(uid):
+    data = request.get_json(silent=True) or {}
+    try:
+        kreta_felhasznalok.update_user(
+            uid, nev=data.get("nev"), felhasznalonev=data.get("felhasznalonev"),
+            szerep=data.get("szerep"), diak_nev=data.get("diak_nev"),
+            aktiv=data.get("aktiv"))
+        if data.get("jelszo"):
+            kreta_felhasznalok.set_password(uid, data.get("jelszo"))
+            aktualis = g.get("felhasznalo") or {}
+            if int(aktualis.get("id") or 0) == int(uid):
+                kreta_felhasznalok.login_session(kreta_felhasznalok.get_user(uid))
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+    return jsonify({"status": "ok"})
+
+
+@app.post("/api/felhasznalok/<int:uid>/jelszo")
+def api_felhasznalok_jelszo(uid):
+    data = request.get_json(silent=True) or {}
+    try:
+        kreta_felhasznalok.set_password(uid, data.get("jelszo"))
+        aktualis = g.get("felhasznalo") or {}
+        if int(aktualis.get("id") or 0) == int(uid):
+            kreta_felhasznalok.login_session(kreta_felhasznalok.get_user(uid))
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+    return jsonify({"status": "ok"})
+
+
+@app.context_processor
+def _auth_context():
+    """A sablonokban mindenhol elérhető: a belépett fiók és a kapcsoló állapota."""
+    user = g.get("felhasznalo")
+    kezdo = ""
+    if user:
+        kezdo = "".join(part[0].upper() for part in str(user.get("nev") or "?").split()[:2])
+    return {
+        "felhasznalo": user,
+        "felhasznalo_kezdo": kezdo or "?",
+        "felhasznalo_szerep": kreta_felhasznalok.SZEREP_NEV.get(
+            (user or {}).get("szerep"), ""),
+        "fiokok_aktiv": kreta_felhasznalok.fiokok_engedelyezve(),
+    }
 
 sync_state = {
     "running": False,

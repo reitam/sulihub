@@ -77,6 +77,14 @@ EXPECTED_RULES = [
     ("/health", ["GET"]),
     ("/static/<path:filename>", ["GET"]),
     ("/static/csatolmanyok/<path:filename>", ["GET"]),
+    # Fiókok (Kaneo #171)
+    ("/belepes", ["GET", "POST"]),
+    ("/belepes/elso-admin", ["POST"]),
+    ("/kilepes", ["POST"]),
+    ("/felhasznalok", ["GET"]),
+    ("/api/felhasznalok", ["GET", "POST"]),
+    ("/api/felhasznalok/<int:uid>", ["PUT"]),
+    ("/api/felhasznalok/<int:uid>/jelszo", ["POST"]),
 ]
 
 _hibak = []

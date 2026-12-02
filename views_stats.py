@@ -12,6 +12,7 @@ import sqlite3
 from datetime import date, datetime, timedelta
 
 from flask import jsonify, request
+from kreta_felhasznalok import diak_szuro
 
 import kreta_tanev
 from kreta_db import get_db_connection, get_meta, set_meta
@@ -100,7 +101,7 @@ def api_dashboard():
         "lecke_hiany": ["házi feladat hiány", "házi hiány", "lecke hiány", "nem készített házi"],
         "felszereles_hiany": ["felszerelés hiány", "felszerelése hiányzott", "felszereléshiány"]
     })
-    diak_param = request.args.get("diak", "")
+    diak_param = diak_szuro(request.args.get("diak", ""))
     tanev_szuro = _tanev_from_request()
     tanev_clause = " AND tanev = ?" if tanev_szuro else ""
     tanev_vals = (tanev_szuro,) if tanev_szuro else ()
@@ -230,7 +231,7 @@ def api_atlagok():
     if not os.path.exists(DB_FILE):
         return jsonify({"honapok": [], "tantargyak": [], "osszes": {"atlag": None, "db": 0}})
 
-    diak = request.args.get("diak", "")
+    diak = diak_szuro(request.args.get("diak", ""))
     kezdo_datum = request.args.get("kezdo_datum", "")
     zaro_datum = request.args.get("zaro_datum", "")
     tanev_szuro = _tanev_from_request()
@@ -459,7 +460,7 @@ def api_ma():
         return jsonify({"error": "A dátum formátuma ÉÉÉÉ-HH-NN legyen."}), 400
     holnap = nap + timedelta(days=1)
     datum = nap.isoformat()
-    diak = request.args.get("diak", "")
+    diak = diak_szuro(request.args.get("diak", ""))
 
     valasz = {
         "datum": datum,
@@ -925,7 +926,7 @@ def api_kalkulator_cel():
     tantargy = (request.args.get("tantargy") or "").strip()
     if not tantargy:
         return jsonify({"error": "Válassz tantárgyat."}), 400
-    diak = (request.args.get("diak") or "").strip()
+    diak = diak_szuro(request.args.get("diak"))
     raw = get_meta(_kalk_cel_kulcs(diak, tantargy), "")
     adat = {}
     if raw:
@@ -974,7 +975,7 @@ def api_jegy_kalkulator():
         if not 1 <= felevi <= 5:
             return jsonify({"error": "A félévi céljegy 1 és 5 között lehet."}), 400
 
-    diak = request.args.get("diak", "")
+    diak = diak_szuro(request.args.get("diak", ""))
     kezdo, zaro = _date_range_from_request()
     tanev_szuro = _tanev_from_request()
 

@@ -77,6 +77,9 @@
             max-width: 11rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
             font-size: .85rem; font-weight: 600; color: #334155; line-height: 1;
         }
+        /* Bejelentkezett fiók monogramja (Kaneo #171) */
+        .app-user-avatar { background: #e8f0fb; color: #1d4ed8; }
+        [data-bs-theme="dark"] .app-user-avatar { background: #1e3a8a; color: #dbeafe; }
         /* Mobilon csak avatar + nyíl marad (#169). */
         @media (max-width: 767.98px) {
             .app-profile-nev { display: none; }
@@ -1088,6 +1091,36 @@
         </div>
         {% endif %}
 
+        {% if felhasznalo %}
+        <!-- Bejelentkezett fiók (Kaneo #171): név/szerep, fiókkezelés (admin), kilépés -->
+        <div class="app-profile dropdown" id="felhasznaloKapcsolo">
+            <button class="btn app-profile-btn dropdown-toggle" type="button" id="felhasznaloMenuBtn"
+                    data-bs-toggle="dropdown" aria-expanded="false"
+                    title="{{ felhasznalo.nev }} – {{ felhasznalo_szerep }}"
+                    aria-label="Fiók: {{ felhasznalo.nev }}">
+                <span class="avatar app-user-avatar" aria-hidden="true">{{ felhasznalo_kezdo }}</span>
+            </button>
+            <ul class="dropdown-menu dropdown-menu-end profil-menu" aria-labelledby="felhasznaloMenuBtn">
+                <li><h6 class="dropdown-header">{{ felhasznalo.nev }} · {{ felhasznalo_szerep }}</h6></li>
+                {% if felhasznalo.szerep == 'admin' %}
+                <li>
+                    <a class="dropdown-item" href="{{ url_for('felhasznalok_page') }}">
+                        <i class="fa-solid fa-users-gear me-2 text-secondary"></i>Fiókok kezelése
+                    </a>
+                </li>
+                {% endif %}
+                <li><hr class="dropdown-divider"></li>
+                <li>
+                    <form method="post" action="{{ url_for('kilepes') }}" class="m-0">
+                        <button class="dropdown-item" type="submit">
+                            <i class="fa-solid fa-right-from-bracket me-2 text-secondary"></i>Kijelentkezés
+                        </button>
+                    </form>
+                </li>
+            </ul>
+        </div>
+        {% endif %}
+
         <div class="app-right">
             <div class="app-control-group app-left">
                 <label for="tanevValaszto" class="app-control-label">
@@ -1124,11 +1157,13 @@
                 </div>
             </div>
 
+            {% if not (felhasznalo and felhasznalo.szerep == 'gyerek') %}
             <button id="btnDigest" class="btn btn-outline-secondary app-sync-btn px-2 me-1"
                     title="Esti összefoglaló (értesítések)" aria-label="Értesítések"
                     data-bs-toggle="modal" data-bs-target="#digestModal">
                 <i class="fa-solid fa-bell"></i>
             </button>
+            {% endif %}
 
             <button id="btnTheme" class="btn btn-outline-secondary app-sync-btn me-1"
                     title="Sötét mód" aria-label="Téma váltása">
@@ -1140,9 +1175,11 @@
                 <i class="fa-solid fa-magnifying-glass"></i>
             </button>
 
+            {% if not (felhasznalo and felhasznalo.szerep == 'gyerek') %}
             <button id="btnSync" class="btn btn-success app-sync-btn text-nowrap">
                 <i class="fa-solid fa-rotate me-1"></i>Frissítés
             </button>
+            {% endif %}
         </div>
     </div>
 

@@ -9,6 +9,7 @@ import os
 from datetime import datetime
 
 from flask import jsonify, request
+from kreta_felhasznalok import biztos_diak, diak_szuro
 
 from kreta_db import (
     get_db_connection, komment_kulcs_esemeny, komment_szamok,
@@ -26,7 +27,7 @@ def api_esemenyek():
     conn = get_db_connection()
     cursor = conn.cursor()
 
-    diak = request.args.get("diak", "")
+    diak = diak_szuro(request.args.get("diak", ""))
     tipus = request.args.get("tipus", "")
     tantargy = request.args.get("tantargy", "")
     tanev = _tanev_from_request()
@@ -111,7 +112,7 @@ def api_naptar_esemenyek():
     conn = get_db_connection()
     cursor = conn.cursor()
 
-    diak = request.args.get("diak", "")
+    diak = diak_szuro(request.args.get("diak", ""))
     
     query = """
         SELECT * FROM esemenyek 
@@ -207,6 +208,11 @@ def api_esemeny_statusz():
 
     conn = get_db_connection()
     cursor = conn.cursor()
+    sor = cursor.execute("SELECT diak_nev FROM esemenyek WHERE id = ?", (esemeny_id,)).fetchone()
+    if sor is None:
+        conn.close()
+        return jsonify({"status": "error", "message": "Az esemény nem található"}), 404
+    biztos_diak(sor["diak_nev"])
     cursor.execute("UPDATE esemenyek SET kesz = ? WHERE id = ?", (kesz, esemeny_id))
     conn.commit()
     conn.close()

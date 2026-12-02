@@ -10,6 +10,7 @@ import sqlite3
 import time
 
 from flask import jsonify, request
+from kreta_felhasznalok import diak_szuro
 
 from kreta_db import get_db_connection
 from kreta_paths import DB_FILE
@@ -72,7 +73,7 @@ def api_kereses():
     except ValueError:
         limit = 20
     limit = max(1, min(limit, MAX_LIMIT))
-    diak = (request.args.get("diak") or "").strip()
+    diak = diak_szuro(request.args.get("diak"))
     if len(q) < MIN_Q:
         return jsonify({"q": q, "talalatok": [], "count": 0, "ido_ms": 0})
     if not os.path.exists(DB_FILE):

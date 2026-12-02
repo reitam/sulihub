@@ -9,6 +9,7 @@ import os
 import sqlite3
 
 from flask import jsonify, request
+from kreta_felhasznalok import diak_szuro
 
 from kreta_db import get_db_connection
 from kreta_paths import DB_FILE
@@ -25,7 +26,7 @@ def api_hianyzasok():
     if not os.path.exists(DB_FILE):
         return jsonify(empty)
 
-    diak = request.args.get("diak", "")
+    diak = diak_szuro(request.args.get("diak", ""))
     kezdo, zaro = _date_range_from_request()
     tanev = _tanev_from_request()
 
@@ -67,7 +68,7 @@ def api_igazolasok():
     if not os.path.exists(DB_FILE):
         return jsonify([])
 
-    diak = request.args.get("diak", "")
+    diak = diak_szuro(request.args.get("diak", ""))
     kezdo, zaro = _date_range_from_request()
     tanev = _tanev_from_request()
 
@@ -112,7 +113,7 @@ def api_hianyzas_mintazat():
     from collections import Counter
     from datetime import datetime as _dt
 
-    diak = request.args.get("diak", "")
+    diak = diak_szuro(request.args.get("diak", ""))
     tanev = _tanev_from_request()
     valasz = {"hetnap": [], "ora": [], "tantargyak": [], "honapok": [], "osszes": 0}
     if not os.path.exists(DB_FILE):

@@ -167,6 +167,24 @@ a saját szerveren maradnak.
 - **Nem belépés és nem jogosultsági határ:** nincs jelszó/PIN, a testvérek adatai
  bármikor megtekinthetők; a profil csak kényelmi beállítás, eszközönként tárolva.
 
+### 🔐 Fiókok (opcionális)
+
+Alapból **nincs belépés** — a profilválasztó működik. Ha a `config.json`-ban
+`AUTH.FIOKOK: true` (újraindítás nélkül érvényes), a felület **fiókhoz kötött**:
+
+- **Szerepek:** **admin** (minden gyerek + fiókkezelés), **szülő** (minden gyerek
+ adata, fiókkezelés nélkül), **gyerek** (csak a saját adatai — ezt a **szerver**
+ érvényesíti: a fül-szűrők és a `?diak=` link sem nyit más gyereket).
+- **Első indítás:** a `/belepes` oldal felajánlja az **első admin** létrehozását;
+ utána a fejléc avatar-menüjében a **Fiókok kezelése** oldalon vehetők fel a diák- és
+ a további felnőttfiókok (jelszó, szerep, diák, aktív állapot; a jelszó **sosem
+ olvasható vissza**, csak beállítható).
+- A jelszóváltás a fiók többi munkamenetét kilépteti; az utolsó aktív admin nem
+ deaktiválható. A szülő/admin továbbra is kapja a napi összefoglalót és a push-t.
+- Ha kizáródsz: `python tools/felhasznalo.py --lista` / `--reset <felhasználónév>`.
+- A régi `AUTH.ENABLED` (basic auth) megmarad globális vészhelyzeti kapunak; a
+ használathoz a `config.json`-ban kell bekapcsolni.
+
 ### 📊 Iskolai események
 - DataTables táblázat: szűrés gyermek, típus, tantárgy, aktív/lejárt, dátumtartomány szerint;
  gyorsszűrők (mai, tárgyhavi, előző havi, aktív), szabad szöveges keresés. A **szűrőpanel

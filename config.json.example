@@ -6,7 +6,9 @@
     "ENABLED": false,
     "USERNAME": "",
     "PASSWORD_HASH": "",
-    "PASSWORD": ""
+    "PASSWORD": "",
+    "_comment_fiokok": "Fiok-alapu belepes (Kaneo #171). true eseten a /belepes oldalon kell belepni; a fiokokat az admin a Fiokok oldalon kezeli (szerepek: admin = minden + fiokkezeles, szulo = minden gyerek, gyerek = csak a sajat adatai). Alapbol false: ilyenkor a #169 profilvalaszto marad, belepes nincs. A kapcsolo a config.json-bol allithato (ujrainditas nelkul).",
+    "FIOKOK": false
   },
   "_comment_sync_mode": "api = az egyetlen futó mod (Kreta mobil API, bongeszo nelkul). A regi api_first/playwright ertekek automatikusan api-ra valtanak.",
   "SYNC_MODE": "api",

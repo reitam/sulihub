@@ -8,6 +8,7 @@ az URL-ek változatlanok.
 import os
 
 from flask import jsonify, make_response, request
+from kreta_felhasznalok import biztos_diak, current_user, diak_szuro
 
 import kreta_naptar
 import kreta_tanev
@@ -28,9 +29,13 @@ def _naptar_event(kind: str, item_id: int):
         cfg = kreta_naptar.calendar_config(load_config())
         if kind == "esemeny":
             row = conn.execute("SELECT * FROM esemenyek WHERE id = ?", (item_id,)).fetchone()
+            if row is not None:
+                biztos_diak(row["diak_nev"])
             event = kreta_naptar.event_from_esemeny(row, cfg) if row else None
         elif kind == "uzenet":
             row = conn.execute("SELECT * FROM uzenetek WHERE id = ?", (item_id,)).fetchone()
+            if row is not None:
+                biztos_diak(row["diak_nev"])
             event = kreta_naptar.event_from_uzenet(row, cfg) if row else None
         else:
             return None, (jsonify({"status": "error", "message": "Ismeretlen típus"}), 404)
@@ -79,7 +84,7 @@ def api_naptar_ics(kind, item_id):
 @bp.route("/api/statisztika")
 def api_statisztika():
     data = compute_zsebpenz_statisztika(
-        diak=request.args.get("diak", ""),
+        diak=diak_szuro(request.args.get("diak", "")),
         kezdo_datum=request.args.get("kezdo_datum", ""),
         zaro_datum=request.args.get("zaro_datum", ""),
         tanev_szuro=_tanev_from_request(),
@@ -92,7 +97,10 @@ def api_statisztika():
 @bp.route("/api/kifizetes", methods=["POST"])
 def api_kifizetes_save():
     data = request.get_json(silent=True) or {}
-    diak = data.get("diak", "")
+    aktualis = current_user()
+    if aktualis and aktualis.get("szerep") == "gyerek":
+        return jsonify({"status": "error", "message": "Nincs jogosultság."}), 403
+    diak = biztos_diak(data.get("diak", ""))
     kezdo_datum = data.get("kezdo_datum", "")
     zaro_datum = data.get("zaro_datum", "")
     kifizetve = 1 if data.get("kifizetve") else 0

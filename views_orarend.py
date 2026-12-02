@@ -11,6 +11,7 @@ import re
 from datetime import datetime, timedelta
 
 from flask import Response, jsonify, request
+from kreta_felhasznalok import biztos_diak, current_user, diak_szuro
 from reportlab.lib import colors
 
 import kreta_naptar
@@ -31,7 +32,7 @@ def api_orarend():
     conn = get_db_connection()
     cursor = conn.cursor()
 
-    diak = request.args.get("diak", "")
+    diak = diak_szuro(request.args.get("diak", ""))
     query = "SELECT * FROM orarend WHERE 1=1"
     params = []
 
@@ -59,10 +60,15 @@ def api_sajat_orarend():
     try:
         kreta_sajat_orarend.ensure_schema(conn)
         if request.method == "GET":
-            diak = request.args.get("diak", "")
+            diak = diak_szuro(request.args.get("diak", ""))
             return jsonify(kreta_sajat_orarend.list_series(conn, diak=diak))
 
         data = request.get_json(silent=True) or {}
+        aktualis = current_user()
+        if aktualis and aktualis.get("szerep") == "gyerek":
+            data["diak_nev"] = aktualis.get("diak_nev") or ""
+        else:
+            data["diak_nev"] = biztos_diak(data.get("diak_nev"))
         row = kreta_sajat_orarend.create_series(conn, data)
         return jsonify({"status": "ok", "sajat": row}), 201
     except kreta_sajat_orarend.SajatOrarendError as e:
@@ -81,8 +87,15 @@ def api_sajat_orarend_torles(series_id):
     conn = get_db_connection()
     try:
         kreta_sajat_orarend.ensure_schema(conn)
+        sor = conn.execute("SELECT diak_nev FROM sajat_orarend WHERE id = ?",
+                           (series_id,)).fetchone()
+        if sor is None:
+            return jsonify({"status": "error", "message": "A tétel nem található"}), 404
+        biztos_diak(sor["diak_nev"])
         if request.method == "PUT":
             data = request.get_json(silent=True) or {}
+            # A diák-hozzárendelés nem változtatható; a meglévő tulajdonos marad.
+            data["diak_nev"] = sor["diak_nev"] or ""
             row = kreta_sajat_orarend.update_series(conn, series_id, data)
             if not row:
                 return jsonify({"status": "error", "message": "A tétel nem található"}), 404
@@ -104,6 +117,11 @@ def api_sajat_orarend_kivetel(series_id):
     conn = get_db_connection()
     try:
         kreta_sajat_orarend.ensure_schema(conn)
+        sor = conn.execute("SELECT diak_nev FROM sajat_orarend WHERE id = ?",
+                           (series_id,)).fetchone()
+        if sor is None:
+            return jsonify({"status": "error", "message": "A tétel nem található"}), 404
+        biztos_diak(sor["diak_nev"])
         if not kreta_sajat_orarend.add_exception(conn, series_id, data.get("datum")):
             return jsonify({"status": "error", "message": "A tétel nem található"}), 404
         return jsonify({"status": "ok"})
@@ -144,7 +162,7 @@ def _orarend_period_bounds(period: str, ref):
 def api_orarend_export_ics():
     if not os.path.exists(DB_FILE):
         return jsonify({"status": "error", "message": "Nincs adatbázis"}), 404
-    diak = request.args.get("diak", "")
+    diak = diak_szuro(request.args.get("diak", ""))
     period = request.args.get("period", "het")
     try:
         ref = datetime.strptime(request.args.get("datum", ""), "%Y-%m-%d").date()
@@ -241,7 +259,7 @@ def api_orarend_naptar():
         else:
             diak_color_map[d_nev] = color_palette[idx % len(color_palette)]
 
-    diak = request.args.get("diak", "")
+    diak = diak_szuro(request.args.get("diak", ""))
     query = "SELECT * FROM orarend WHERE 1=1"
     params = []
 

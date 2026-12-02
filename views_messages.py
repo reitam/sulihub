@@ -11,6 +11,7 @@ import re
 import sqlite3
 
 from flask import jsonify, request
+from kreta_felhasznalok import biztos_diak, current_user, diak_szuro
 
 from kreta_db import (
     KOMMENT_CEL_TIPUSOK, KOMMENT_MAX_HOSSZ, _now_iso, ensure_run_tables,
@@ -29,7 +30,7 @@ def api_uzenetek():
     conn = get_db_connection()
     cursor = conn.cursor()
 
-    diak = request.args.get("diak", "")
+    diak = diak_szuro(request.args.get("diak", ""))
     query = "SELECT * FROM uzenetek WHERE 1=1"
     params = []
 
@@ -86,6 +87,11 @@ def api_uzenet_olvasott(uzenet_id):
     olvasott = 1 if data.get("olvasott", True) else 0
     conn = get_db_connection()
     try:
+        sor = conn.execute(
+            "SELECT diak_nev FROM uzenetek WHERE id = ?", (uzenet_id,)).fetchone()
+        if sor is None:
+            return jsonify({"status": "error", "message": "Az üzenet nem található."}), 404
+        biztos_diak(sor["diak_nev"])
         cur = conn.execute(
             "UPDATE uzenetek SET olvasott = ? WHERE id = ?",
             (olvasott, uzenet_id),
@@ -112,7 +118,7 @@ def api_uzenetek_olvasott_bulk():
         return jsonify({"status": "error", "message": "Nincs adatbázis."}), 404
     data = request.get_json(silent=True) or {}
     olvasott = 1 if data.get("olvasott", True) else 0
-    diak = (data.get("diak") or "").strip()
+    diak = diak_szuro(data.get("diak"))
     ids = data.get("ids")
 
     id_list = []
@@ -127,10 +133,13 @@ def api_uzenetek_olvasott_bulk():
     try:
         if id_list:
             placeholders = ",".join("?" for _ in id_list)
-            cur = conn.execute(
-                f"UPDATE uzenetek SET olvasott = ? WHERE id IN ({placeholders})",
-                [olvasott, *id_list],
-            )
+            sql = f"UPDATE uzenetek SET olvasott = ? WHERE id IN ({placeholders})"
+            params = [olvasott, *id_list]
+            if diak:
+                # gyerek-szerepnél a bulk művelet is csak a saját üzeneteire hat
+                sql += " AND diak_nev = ?"
+                params.append(diak)
+            cur = conn.execute(sql, params)
         elif diak:
             cur = conn.execute(
                 "UPDATE uzenetek SET olvasott = ? WHERE diak_nev = ?", (olvasott, diak)
@@ -157,11 +166,20 @@ def api_kommentek_list():
         return jsonify([])
     try:
         conn = get_db_connection()
-        rows = conn.execute(
-            "SELECT id, cel_tipus, cel_kulcs, diak_nev, szoveg, szerzo, letrehozva, modositva"
-            " FROM kommentek WHERE cel_tipus = ? AND cel_kulcs = ? ORDER BY id",
-            (cel_tipus, cel_kulcs),
-        ).fetchall()
+        aktualis = current_user()
+        if aktualis and aktualis.get("szerep") == "gyerek":
+            rows = conn.execute(
+                "SELECT id, cel_tipus, cel_kulcs, diak_nev, szoveg, szerzo, letrehozva, modositva"
+                " FROM kommentek WHERE cel_tipus = ? AND cel_kulcs = ?"
+                " AND (diak_nev IS NULL OR diak_nev = '' OR diak_nev = ?) ORDER BY id",
+                (cel_tipus, cel_kulcs, aktualis.get("diak_nev") or ""),
+            ).fetchall()
+        else:
+            rows = conn.execute(
+                "SELECT id, cel_tipus, cel_kulcs, diak_nev, szoveg, szerzo, letrehozva, modositva"
+                " FROM kommentek WHERE cel_tipus = ? AND cel_kulcs = ? ORDER BY id",
+                (cel_tipus, cel_kulcs),
+            ).fetchall()
         conn.close()
     except sqlite3.Error as e:
         return jsonify({"status": "error", "message": str(e)}), 500
@@ -176,7 +194,13 @@ def api_kommentek_add():
     cel_kulcs = str(data.get("cel_kulcs") or "").strip()
     szoveg = str(data.get("szoveg") or "").strip()
     diak_nev = str(data.get("diak_nev") or "").strip()[:120]
-    szerzo = str(data.get("szerzo") or "").strip()[:60] or "Szülő"
+    aktualis = current_user()
+    # Gyerek-szerepnél a megjegyzés mindig a saját gyerekéhez kerül (Kaneo #171).
+    if aktualis and aktualis.get("szerep") == "gyerek":
+        diak_nev = str(aktualis.get("diak_nev") or "")[:120]
+    diak_nev = biztos_diak(diak_nev)
+    szerzo = (str(data.get("szerzo") or "").strip()[:60]
+              or (aktualis or {}).get("nev") or "Szülő")
 
     if cel_tipus not in KOMMENT_CEL_TIPUSOK:
         return jsonify({"status": "error", "message": "Ismeretlen cél-típus."}), 400
@@ -214,6 +238,11 @@ def api_kommentek_delete(komment_id):
     try:
         conn = get_db_connection()
         cur = conn.cursor()
+        sor = cur.execute("SELECT diak_nev FROM kommentek WHERE id = ?", (komment_id,)).fetchone()
+        if sor is None:
+            conn.close()
+            return jsonify({"status": "error", "message": "Nincs ilyen megjegyzés."}), 404
+        biztos_diak(sor["diak_nev"])
         cur.execute("DELETE FROM kommentek WHERE id = ?", (komment_id,))
         torolve = cur.rowcount
         conn.commit()
