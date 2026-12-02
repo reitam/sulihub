@@ -8,6 +8,7 @@ validáció a `kreta_beallitasok.py`-ban van; ez a modul csak a HTTP-réteg.
 """
 import kreta_beallitasok
 import kreta_digest
+import kreta_felhasznalok
 from flask import g, jsonify, render_template, request, Response
 from kreta_db import get_meta
 from kreta_settings import get_app_version, load_config
@@ -34,6 +35,8 @@ def beallitasok_page():
     return render_template(
         "beallitasok.html",
         app_version=get_app_version(),
+        diakok=kreta_felhasznalok.active_students(),
+        szerepek=kreta_felhasznalok.SZEREP_NEV,
     )
 
 

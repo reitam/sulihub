@@ -182,15 +182,16 @@ Alapból **nincs belépés** — a profilválasztó működik. Ha a `config.json
  adata, fiókkezelés nélkül), **gyerek** (csak a saját adatai — ezt a **szerver**
  érvényesíti: a fül-szűrők és a `?diak=` link sem nyit más gyereket).
 - **Első indítás:** a `/belepes` oldal felajánlja az **első admin** létrehozását;
- utána a fejléc avatar-menüjében a **Fiókok kezelése** oldalon vehetők fel a diák- és
+ utána a fejléc menü **Beállítások → Fiókok** fülén vehetők fel a diák- és
  a további felnőttfiókok (jelszó, szerep, diák, aktív állapot; a jelszó **sosem
  olvasható vissza**, csak beállítható).
 - A jelszóváltás a fiók többi munkamenetét kilépteti; az utolsó aktív admin nem
  deaktiválható. A szülő/admin a **Értesítések** oldalon kapcsolhatja be/ki a napi
  összefoglalót és a push-t.
 - **Jelszó:** mindenki a fejléc menü **Jelszóváltás** pontjával (`/jelszo`) cserélheti
- a sajátját (a jelenlegi jelszó megadásával); az **admin** a Fiókok oldalon bármelyik
- fiókhoz adhat új jelszót (kulcs ikon vagy szerkesztés). A jelszó sosem olvasható vissza.
+ a sajátját (a jelenlegi jelszó megadásával); az **admin** a Beállítások → Fiókok
+ fülön bármelyik fiókhoz adhat új jelszót (kulcs ikon vagy szerkesztés). A jelszó
+ sosem olvasható vissza.
 - Ha kizáródsz: `python tools/felhasznalo.py --lista` / `--reset <felhasználónév>`.
 - A belépés kikapcsolásához a `config.json`-ban `AUTH.FIOKOK: false` (a fiókok
  megmaradnak, a profilválasztó veszi át a helyüket).
@@ -221,6 +222,9 @@ gyűjti a napi üzemeltetést — a `config.json` szerkesztése nélkül:
 - **Diákok:** KRÉTA-fiók felvétele, szerkesztése, deaktiválása; a jelszó csak
   beállítható, soha nem olvasható vissza. Átnevezés csak adat nélküli diáknál
   lehetséges; adat/fiók esetén a törlés helyett deaktiválás.
+- **Fiókok:** a fiókkezelő (diák- és felnőttfiókok, szerepek, jelszó-beállítás,
+  deaktiválás) — a korábbi külön oldal ide, önálló fülre került; az utolsó aktív
+  admin védve.
 - **Szinkron:** ütemezés (intervallum, időablak, elavultság-riasztás),
   üzenet-szinkron kapcsoló és a tanítási szünetek listaszerkesztője.
 - **Értesítések:** globális ntfy-téma/kiszolgáló, az esti összefoglaló és

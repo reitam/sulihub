@@ -268,8 +268,10 @@ ok(res.status_code == 302, f"első admin létrejött ({res.status_code})")
 res = client.get("/beallitasok")
 html = res.get_data(as_text=True)
 ok(res.status_code == 200, "adminnak a beállítások oldal 200")
-ok("Diákok" in html and "Szinkron" in html and "Rendszer" in html,
-   "az oldal a hat fület tartalmazza")
+ok("Diákok" in html and "Fiókok" in html and "Szinkron" in html and
+   "Rendszer" in html, "az oldal a hét fület tartalmazza")
+ok('id="pane-fiokok"' in html and 'id="fiokTabla"' in html,
+   "a fiókkezelő külön füléként be van ágyazva")
 ok("A jelszó sosem olvasható vissza" in html, "a jelszómező írásvédett magyarázata ott van")
 
 res = client.get("/api/beallitasok")

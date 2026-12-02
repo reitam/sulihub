@@ -1,0 +1,42 @@
+    <div class="d-flex align-items-center gap-2 mb-2 flex-wrap">
+        <div class="ms-auto d-flex gap-2">
+            <select id="fiokSzuro" class="form-select form-select-sm" style="width: 190px;" aria-label="Szűrés szerep szerint">
+                <option value="">Minden szerep</option>
+                <option value="admin">Admin</option>
+                <option value="szulo">Szülő</option>
+                <option value="gyerek">Diák</option>
+            </select>
+            <button class="btn btn-sm btn-primary" id="ujFiokBtn" type="button">
+                <i class="fa-solid fa-user-plus me-1"></i>Új fiók
+            </button>
+        </div>
+    </div>
+
+    <div id="fiokHiba" class="alert alert-danger py-2 px-3 small d-none" role="alert"></div>
+    <div id="fiokSiker" class="alert alert-success py-2 px-3 small d-none" role="status"></div>
+
+    <div class="card border-0 shadow-sm">
+        <div class="table-responsive">
+            <table class="table table-hover fiok-tabla mb-0 align-middle">
+                <thead class="table-light">
+                    <tr>
+                        <th>Név</th>
+                        <th>Felhasználónév</th>
+                        <th>Szerep</th>
+                        <th>Diák</th>
+                        <th>Állapot</th>
+                        <th>Utolsó belépés</th>
+                        <th class="text-end">Műveletek</th>
+                    </tr>
+                </thead>
+                <tbody id="fiokTabla">
+                    <tr><td colspan="7" class="text-center text-muted py-4">Betöltés…</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <p class="text-muted small mt-2 mb-0">
+        A jelszó sosem olvasható vissza — csak beállítható. Egy diákhoz legfeljebb egy aktív
+        diákfiók tartozhat. Az utolsó aktív admin nem deaktiválható.
+    </p>

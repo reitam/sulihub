@@ -1,0 +1,98 @@
+<!-- Fiók létrehozása / szerkesztése -->
+<div class="modal fade" id="fiokModal" tabindex="-1" aria-labelledby="fiokModalCim" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header py-2">
+                <h6 class="modal-title" id="fiokModalCim">Új fiók</h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Bezárás"></button>
+            </div>
+            <div class="modal-body">
+                <div id="fiokModalHiba" class="alert alert-danger py-2 px-3 small d-none" role="alert"></div>
+                <input type="hidden" id="fiokId">
+                <div class="row g-2">
+                    <div class="col-6">
+                        <label class="form-label small fw-semibold" for="fiokSzerep">Szerep</label>
+                        <select id="fiokSzerep" class="form-select">
+                            <option value="gyerek">Diák</option>
+                            <option value="szulo">Szülő</option>
+                            <option value="admin">Admin</option>
+                        </select>
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label small fw-semibold" for="fiokDiak">Diák</label>
+                        <select id="fiokDiak" class="form-select" disabled>
+                            <option value="">– válassz diákot –</option>
+                            {% for d in diakok %}<option value="{{ d }}">{{ d }}</option>{% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label small fw-semibold" for="fiokNev">Megjelenített név</label>
+                        <input class="form-control" id="fiokNev" maxlength="80" placeholder="pl. Anya / Boglárka">
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label small fw-semibold" for="fiokFelhasznalonev">Felhasználónév</label>
+                        <input class="form-control" id="fiokFelhasznalonev" maxlength="32"
+                               pattern="[A-Za-z0-9._-]{3,32}" autocomplete="off" placeholder="pl. anya">
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label small fw-semibold" for="fiokJelszo" id="fiokJelszoCim">Jelszó</label>
+                        <div class="input-group" data-jelszo-mezo>
+                            <input class="form-control" id="fiokJelszo" type="password" minlength="8"
+                                   autocomplete="new-password">
+                            <button class="btn btn-outline-secondary" type="button" data-jelszo-gomb
+                                    title="Jelszó megjelenítése" aria-label="Jelszó megjelenítése" aria-pressed="false">
+                                <i class="fa-solid fa-eye"></i>
+                            </button>
+                        </div>
+                        <div class="form-text" id="fiokJelszoSugo">Legalább 8 karakter.</div>
+                    </div>
+                    <div class="col-12">
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="fiokAktiv" checked>
+                            <label class="form-check-label small" for="fiokAktiv">Aktív (be tud lépni)</label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer py-2">
+                <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Mégse</button>
+                <button type="button" class="btn btn-primary btn-sm" id="fiokMentesBtn">
+                    <i class="fa-solid fa-floppy-disk me-1"></i>Mentés
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Új jelszó beállítása (kulcs ikon) -->
+<div class="modal fade" id="jelszoResetModal" tabindex="-1" aria-labelledby="jelszoResetCim" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-sm">
+        <div class="modal-content">
+            <div class="modal-header py-2">
+                <h6 class="modal-title" id="jelszoResetCim">
+                    <i class="fa-solid fa-key me-2"></i>Új jelszó
+                </h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Bezárás"></button>
+            </div>
+            <div class="modal-body">
+                <div id="jelszoResetHiba" class="alert alert-danger py-2 px-3 small d-none" role="alert"></div>
+                <p class="small text-muted mb-2">Fiók: <strong id="jelszoResetNev"></strong></p>
+                <div class="input-group" data-jelszo-mezo>
+                    <input class="form-control" id="jelszoResetInput" type="password" minlength="8"
+                           autocomplete="new-password" placeholder="Új jelszó">
+                    <button class="btn btn-outline-secondary" type="button" data-jelszo-gomb
+                            title="Jelszó megjelenítése" aria-label="Jelszó megjelenítése" aria-pressed="false">
+                        <i class="fa-solid fa-eye"></i>
+                    </button>
+                </div>
+                <div class="form-text">Legalább 8 karakter; a fiók többi munkamenete kilép.</div>
+            </div>
+            <div class="modal-footer py-2">
+                <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Mégse</button>
+                <button type="button" class="btn btn-primary btn-sm" id="jelszoResetMentes">
+                    <i class="fa-solid fa-floppy-disk me-1"></i>Beállítás
+                </button>
+            </div>
+        </div>
+    </div>
+</div>

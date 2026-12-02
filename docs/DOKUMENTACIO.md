@@ -160,10 +160,11 @@ belépést (a config minden kérésnél újraolvasódik → **újraindítás né
   gyereknél a **saját** diákra szűkül, tiltott név → **403**), `biztos_diak()` a
   sor-alapú írásoknál (kész jelölés, üzenet olvasott, megjegyzés, kifizetés,
   naptár-info/ICS, saját órarend). A megjegyzés diákja gyereknél a sajátja.
-- **Admin felület:** `/felhasznalok` (admin): lista, létrehozás (diák/felnőtt),
-  szerkesztés, jelszó-beállítás (a jelszó **soha** nem megy vissza a kliensre),
-  deaktiválás. Első indításkor a `/belepes` oldal az **első admin** létrehozását
-  kínálja. API: `GET/POST /api/felhasznalok`, `PUT /api/felhasznalok/<id>`,
+- **Admin felület:** a **Beállítások → Fiókok** fül (admin; a közvetlen
+  `/felhasznalok` cím is él): lista, létrehozás (diák/felnőtt), szerkesztés,
+  jelszó-beállítás (a jelszó **soha** nem megy vissza a kliensre), deaktiválás.
+  Első indításkor a `/belepes` oldal az **első admin** létrehozását kínálja.
+  API: `GET/POST /api/felhasznalok`, `PUT /api/felhasznalok/<id>`,
   `POST /api/felhasznalok/<id>/jelszo` — mind admin-only.
 - **Saját jelszó:** `/jelszo` (minden belépett fiók; a jelenlegi jelszó
   ellenőrzésével) — a fejléc menü „Jelszóváltás” pontja. Sikeres váltás után a
@@ -223,6 +224,10 @@ kikapcsolt fiók-módban (mint a Fiókok oldal) 404.
   esetén a felület a deaktiválást ajánlja. A mentés **atomikus config.json írás**:
   `.bak` (a felületiekből az utolsó 5 marad), `_comment` kulcsok megőrzése, audit
   sor a `sync.log`-ban.
+- **Fiókok:** a fiókkezelő (a korábbi külön oldal) beágyazva — lista, diák/felnőtt
+  fiók létrehozása, szerkesztés, jelszó-beállítás (a jelszó soha nem olvasható
+  vissza), deaktiválás; az utolsó aktív admin védve. A közvetlen `/felhasznalok`
+  cím is megmarad.
 - **Szinkron:** `SCHEDULER` (ki/be, intervallum, időablak, elavultság-riasztás),
   `SCRAPE_MESSAGES`, `SZUNET_AKTIV` és a `SYNC_SZUNET` listaszerkesztője
   (név, kezdő/záró ISO dátum, napi szinkron + idő; átfedésre figyelmeztet).

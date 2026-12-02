@@ -112,7 +112,7 @@ try:
         page.goto(base + "/beallitasok", wait_until="networkidle")
         page.wait_for_selector("#diakTabla tr", timeout=15000)
         ok("Beállítások" in page.content(), "a Beállítások oldal betölt")
-        ok(len(page.query_selector_all("#beallTabs .nav-link")) == 6, "hat fül látszik")
+        ok(len(page.query_selector_all("#beallTabs .nav-link")) == 7, "hét fül látszik")
 
         print("\n2) Diákok fül")
         page.wait_for_timeout(600)
@@ -135,6 +135,19 @@ try:
         ok(any(s.get("diak_nev") == "UI Diák" and s.get("password") == "uitszt-jelszo"
                for s in mentett.get("STUDENTS") or []),
            "a diák a config.json-ba íródott")
+
+        print("\n2b) Fiókok fül (beágyazott fiókkezelő)")
+        page.click("#tab-fiokok-gomb")
+        page.wait_for_function(
+            "() => (document.querySelector('#fiokTabla') || {}).innerText && "
+            "document.querySelector('#fiokTabla').innerText.includes('admin')", timeout=15000)
+        ok("admin" in page.inner_text("#fiokTabla"), "a fióklista betölt (admin)")
+        page.click("#ujFiokBtn")
+        page.wait_for_selector("#fiokModal.show", timeout=10000)
+        ok(page.is_visible("#fiokNev"), "az „Új fiók” modál megnyílik a fülből")
+        page.click("#fiokModal [data-bs-dismiss='modal']")
+        page.wait_for_selector("#fiokModal.show", state="hidden", timeout=10000)
+        page.wait_for_timeout(300)
 
         print("\n3) Szinkron fül (mentés + alapértékre)")
         page.click("#tab-szinkron-gomb")
