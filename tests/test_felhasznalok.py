@@ -75,6 +75,10 @@ client = kreta.app.test_client()
 ok(client.get("/").status_code == 200, "a főoldal belépés nélkül is 200")
 ok(client.get("/api/esemenyek").status_code == 200, "az API nyitott")
 ok(client.get("/felhasznalok").status_code == 404, "a fiókkezelő oldal 404 (ki van kapcsolva)")
+ok(client.get("/api/felhasznalok").status_code == 404, "a fiók-API 404 (ki van kapcsolva)")
+ok(client.post("/api/felhasznalok", json={"nev": "X", "felhasznalonev": "x",
+                                          "szerep": "admin", "jelszo": "x12345678"}
+              ).status_code == 404, "fiók létrehozása 404 (ki van kapcsolva)")
 res = client.get("/belepes")
 ok(res.status_code == 302 and res.headers.get("Location", "").rstrip("/") == "",
    f"a /belepes a főoldalra irányít ({res.status_code})")

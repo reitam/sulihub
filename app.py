@@ -61,7 +61,11 @@ def _auth_guard():
     if auth_cfg is not None and not isinstance(auth_cfg, dict):
         return Response("Beállítási hiba: az AUTH blokk nem JSON-objektum.", 503)
     if not kreta_felhasznalok.fiokok_engedelyezve(config):
-        return None   # nincs fiók-mód: a #169 profilválasztó (nyitott felület)
+        # Nincs fiók-mód: a #169 profilválasztó (nyitott felület). A fiókkezelő
+        # oldal/API viszont ilyenkor sem érhető el (ne szivárogjon a fióklista).
+        if request.path.startswith(ADMIN_UTAK):
+            abort(404)
+        return None
     if request.path.startswith("/static/"):
         return None   # a login oldal CSS-e/JS-e belépés nélkül is kell
     if request.path == "/belepes" or request.path.startswith("/belepes/"):
