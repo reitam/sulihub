@@ -169,6 +169,35 @@ try:
         ok("2.14.0-ui" in page.inner_text("#rendszerInfo"), "a verzió látszik a Rendszer fülön")
         ok(page.query_selector_all("#backupTabla tr"), "a biztonsági másolatok táblázata betölt")
 
+        print("\n4b) Config-megtekintő (maszkolt jelszavak)")
+        page.click("#configMegtekintesBtn")
+        page.wait_for_selector("#bakModal.show", timeout=10000)
+        page.wait_for_timeout(500)
+        tartalom = page.inner_text("#bakTartalom")
+        ok('"STUDENTS"' in tartalom, "a jelenlegi config tartalma megjelenik")
+        ok("uitszt-jelszo" not in tartalom and '"***"' in tartalom,
+           "alapból maszkolja a KRÉTA-jelszót")
+        page.check("#bakTitkok")
+        page.wait_for_timeout(700)
+        ok("uitszt-jelszo" in page.inner_text("#bakTartalom"),
+           "a kapcsolóval felfedhető a jelszó")
+        page.uncheck("#bakTitkok")
+        page.wait_for_timeout(500)
+        page.keyboard.press("Escape")
+        page.wait_for_timeout(400)
+
+        elso_bak = page.query_selector("#backupTabla [data-megtekint]")
+        ok(elso_bak is not None, "a .bak sorban van Megtekintés gomb")
+        if elso_bak:
+            elso_bak.click()
+            page.wait_for_selector("#bakModal.show", timeout=10000)
+            page.wait_for_timeout(700)
+            ok("config.json.bak-" in page.inner_text("#bakModalNev"),
+               "a .bak megtekintő a fájl nevét mutatja")
+            ok('"STUDENTS"' in page.inner_text("#bakTartalom"), "a .bak tartalma megjelenik")
+            page.keyboard.press("Escape")
+            page.wait_for_timeout(400)
+
         print("\n5) Mobil nézet (nincs vízszintes túlcsordulás)")
         page.set_viewport_size({"width": 393, "height": 900})
         page.wait_for_timeout(500)

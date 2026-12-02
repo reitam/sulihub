@@ -233,8 +233,10 @@ kikapcsolt fiók-módban (mint a Fiókok oldal) 404.
 - **Naptár:** `CALENDAR` (időzóna, emlékeztető, eseményhossz).
 - **Rendszer:** read-only verzió, séma, DB-méret, utolsó szinkron, fiók-mód
   állapot; a `config.json` letöltése (break-glass, a KRÉTA-jelszavakkal) és a
-  `.bak` másolatok visszaállítása (a jelenlegi config előbb szintén mentve).
-  Az `AUTH.FIOKOK` mesterkapcsoló **fájlból** marad (lockout-védelem).
+  jelenlegi config, illetve a `.bak` másolatok **megtekintése** (alapból maszkolt
+  jelszavakkal; a felfedés külön kapcsoló, és auditál), valamint a `.bak` másolatok
+  visszaállítása (a jelenlegi config előbb szintén mentve). Az `AUTH.FIOKOK`
+  mesterkapcsoló **fájlból** marad (lockout-védelem).
 
 **Elsőbbség:** `env > felületi felülírás (app_meta) > config.json > alapérték`.
 A felületi felülírások egy `app_meta` sorban élnek (`beallitas_overrides`), ezért

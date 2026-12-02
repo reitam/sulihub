@@ -584,11 +584,25 @@ def _backup_keszit() -> str | None:
 
 
 def sajat_backupok() -> list[str]:
+    """A felület által készített .bak-ok, **mtime szerint** (legújabb elöl).
+
+    A név lexikografikus rendezése azonos másodpercen belül rossz sorrendet ad
+    (`-10` < `-2`), ezért a fájl idejét használjuk.
+    """
     try:
-        nevek = [n for n in os.listdir(DATA_DIR) if _SAJAT_BAK_RE.match(n)]
+        nevek = os.listdir(DATA_DIR)
     except OSError:
         return []
-    return sorted(nevek, reverse=True)
+    talalt = []
+    for nev in nevek:
+        if not _SAJAT_BAK_RE.match(nev):
+            continue
+        try:
+            talalt.append((os.stat(os.path.join(DATA_DIR, nev)).st_mtime, nev))
+        except OSError:
+            continue
+    talalt.sort(reverse=True)
+    return [nev for _mtime, nev in talalt]
 
 
 def _backupok_takaritas(max_db: int = 5) -> None:
@@ -631,8 +645,11 @@ def backupok() -> list[dict]:
             "meret": stat.st_size,
             "ido": datetime.fromtimestamp(stat.st_mtime).strftime("%Y-%m-%d %H:%M:%S"),
             "sajat": bool(_SAJAT_BAK_RE.match(nev)),
+            "_mtime": stat.st_mtime,
         })
-    out.sort(key=lambda b: b["ido"], reverse=True)
+    out.sort(key=lambda b: b["_mtime"], reverse=True)
+    for elem in out:
+        elem.pop("_mtime", None)
     return out
 
 
@@ -660,6 +677,67 @@ def backup_visszaallitas(nev: str, ki: str | None = None) -> list[str]:
     invalidate_overrides()
     _audit(f"config.json visszaállítva: {nev}", ki=ki)
     return []
+
+
+def _titkok_maszkolasa(obj):
+    """A `password` mezők maszkolása a .bak megtekintőhöz (más kulcs marad)."""
+    if isinstance(obj, dict):
+        out = {}
+        for kulcs, ertek in obj.items():
+            if (str(kulcs).strip().lower() == "password"
+                    and isinstance(ertek, str) and ertek):
+                out[kulcs] = "***"
+            else:
+                out[kulcs] = _titkok_maszkolasa(ertek)
+        return out
+    if isinstance(obj, list):
+        return [_titkok_maszkolasa(x) for x in obj]
+    return obj
+
+
+def _megjelenit(data, titkok: bool, forras: str, ki: str | None):
+    """(JSON szöveg, maszkolt) a megtekintőhöz; titkoknál auditál."""
+    if titkok:
+        _audit(f"config megtekintve (titkokkal): {forras}", ki=ki)
+        return json.dumps(data, ensure_ascii=False, indent=2), False
+    return json.dumps(_titkok_maszkolasa(data), ensure_ascii=False, indent=2), True
+
+
+def backup_tartalom(nev: str, titkok: bool = False, ki: str | None = None):
+    """Egy .bak tartalma a felületi megtekintőhöz.
+
+    Alapból a KRÉTA-jelszavakat **maszkolja** (a titkok ne menjenek vissza a
+    kliensre); `titkok=True` esetén a teljes tartalmat adja, és auditálja.
+    Visszaad: (tartalom, hibák, maszkolt).
+    """
+    nev = str(nev or "").strip()
+    if not _BAK_NEV_RE.match(nev):
+        return "", ["Érvénytelen biztonsági másolat név."], False
+    ut = os.path.join(DATA_DIR, nev)
+    if not os.path.isfile(ut):
+        return "", ["Nincs ilyen biztonsági másolat."], False
+    try:
+        with open(ut, "r", encoding="utf-8-sig") as f:
+            data = json.load(f)
+    except (OSError, ValueError) as exc:
+        return "", [f"A biztonsági másolat nem olvasható: {exc}"], False
+    tartalom, maszkolt = _megjelenit(data, titkok, nev, ki)
+    return tartalom, [], maszkolt
+
+
+def config_megtekintes(titkok: bool = False, ki: str | None = None):
+    """A **jelenlegi** config.json tartalma a felületi megtekintőhöz.
+
+    Ugyanaz a szabály, mint a .bak-nál: alapból maszkolt jelszavak.
+    Visszaad: (tartalom, hibák, maszkolt).
+    """
+    try:
+        with open(CONFIG_FILE, "r", encoding="utf-8-sig") as f:
+            data = json.load(f)
+    except (OSError, ValueError) as exc:
+        return "", [f"A config.json nem olvasható: {exc}"], False
+    tartalom, maszkolt = _megjelenit(data, titkok, "config.json (jelenlegi)", ki)
+    return tartalom, [], maszkolt
 
 
 def config_tartalom() -> str:

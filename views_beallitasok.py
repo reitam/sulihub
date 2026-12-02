@@ -101,6 +101,30 @@ def api_config_letoltes():
     )
 
 
+@bp.get("/api/beallitasok/config/tartalom")
+def api_config_tartalom():
+    """A jelenlegi config.json tartalma (alapból maszkolt jelszavakkal)."""
+    titkok = request.args.get("titkok") == "1"
+    tartalom, hibak, maszkolt = kreta_beallitasok.config_megtekintes(
+        titkok=titkok, ki=_ki())
+    if hibak:
+        return jsonify({"status": "error", "errors": hibak}), 400
+    return jsonify({"status": "ok", "nev": "config.json (jelenlegi)",
+                    "tartalom": tartalom, "maszkolt": maszkolt})
+
+
+@bp.get("/api/beallitasok/backup/<nev>")
+def api_backup_megtekintes(nev):
+    """Egy .bak tartalma (alapból maszkolt jelszavakkal; ?titkok=1 = teljes)."""
+    titkok = request.args.get("titkok") == "1"
+    tartalom, hibak, maszkolt = kreta_beallitasok.backup_tartalom(
+        nev, titkok=titkok, ki=_ki())
+    if hibak:
+        return jsonify({"status": "error", "errors": hibak}), 400
+    return jsonify({"status": "ok", "nev": nev, "tartalom": tartalom,
+                    "maszkolt": maszkolt})
+
+
 @bp.post("/api/beallitasok/backup/<nev>/visszaallitas")
 def api_backup_visszaallitas(nev):
     hibak = kreta_beallitasok.backup_visszaallitas(nev, ki=_ki())

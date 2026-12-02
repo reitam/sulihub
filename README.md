@@ -228,8 +228,10 @@ gyűjti a napi üzemeltetést — a `config.json` szerkesztése nélkül:
 - **Jutalmak:** összegek és kategóriánkénti kulcsszavak.
 - **Naptár:** időzóna, emlékeztető és eseményhossz.
 - **Rendszer:** verzió, séma, DB-méret, utolsó szinkron, a `config.json`
-  letöltése (break-glass, a KRÉTA-jelszavakkal) és a `.bak` másolatok
-  visszaállítása (az automatikusokból az utolsó 5 marad meg).
+  letöltése (break-glass, a KRÉTA-jelszavakkal), a jelenlegi config és a `.bak`
+  másolatok **megtekintése** (alapból maszkolt jelszavakkal, külön felfedés
+  kapcsolóval), valamint a `.bak` visszaállítás (az automatikusokból az utolsó 5
+  marad meg).
 
 Elsőbbség: **környezeti változó > felületi beállítás > `config.json` > alapérték**.
 A felületi értékek az `app_meta`-ban élnek, ezért a deploy nem írja felül őket; a

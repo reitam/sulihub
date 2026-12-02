@@ -100,7 +100,9 @@ EXPECTED_RULES = [
     ("/api/beallitasok/diakok/<nev>", ["DELETE"]),
     ("/api/beallitasok/diakok/<nev>", ["PUT"]),
     ("/api/beallitasok/config", ["GET"]),
+    ("/api/beallitasok/config/tartalom", ["GET"]),
     ("/api/beallitasok/backup/<nev>/visszaallitas", ["POST"]),
+    ("/api/beallitasok/backup/<nev>", ["GET"]),
 ]
 
 _hibak = []

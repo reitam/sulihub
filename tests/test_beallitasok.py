@@ -215,6 +215,35 @@ kb.diak_ment({"diak_nev": "Vissza Teszt", "institute_code": "iskola",
               "username": "vissza", "password": "x", "active": False})
 cel = [b for b in kb.backupok() if b["sajat"]]
 ok(cel, "van visszaállítható saját .bak")
+
+# A megtekintő maszkolja a jelszót (a legfrissebb .bak az előző configot tartalmazza).
+kb.diak_ment({"diak_nev": "Maszk Teszt", "institute_code": "iskola",
+              "username": "maszk", "password": "szupertitok", "active": True})
+kb.diak_ment({"diak_nev": "Maszk Teszt", "institute_code": "iskola",
+              "username": "maszk", "active": False}, eredeti="Maszk Teszt")
+uj_bak = None
+for jelolt in kb.backupok():
+    proba, _h, _m = kb.backup_tartalom(jelolt["nev"], titkok=True)
+    if "szupertitok" in proba:
+        uj_bak = jelolt["nev"]
+        break
+ok(uj_bak is not None, "a Maszk Teszt jelszava benne van a legfrissebb .bak-ok egyikében")
+tartalom, hibak_m, maszkolt = kb.backup_tartalom(uj_bak)
+ok(not hibak_m and maszkolt and '"***"' in tartalom and "szupertitok" not in tartalom,
+   "a .bak megtekintő alapból maszkolja a KRÉTA-jelszót")
+tartalom2, hibak_m2, maszkolt2 = kb.backup_tartalom(uj_bak, titkok=True)
+ok(not hibak_m2 and not maszkolt2 and "szupertitok" in tartalom2,
+   "titkok=True esetén a teljes tartalom jön")
+ok(kb.backup_tartalom("../../etc/passwd")[1], "a megtekintő is elutasítja az útvonal-bejárást")
+kb.diak_torol("Maszk Teszt")
+
+cfg_tart, cfg_hibak, cfg_maszkolt = kb.config_megtekintes()
+ok(not cfg_hibak and cfg_maszkolt and '"***"' in cfg_tart and "titok-1" not in cfg_tart,
+   "a jelenlegi config megtekintője is maszkolja a jelszót")
+cfg_tart2, _cfg_h2, cfg_m2 = kb.config_megtekintes(titkok=True)
+ok(not cfg_m2 and "titok-1" in cfg_tart2,
+   "titkok=True esetén a jelenlegi config teljes tartalma jön")
+
 hibak = kb.backup_visszaallitas(cel[0]["nev"])
 ok(not hibak, f"a visszaállítás lefutott ({hibak})")
 ok("Vissza Teszt" not in (work / "config.json").read_text(encoding="utf-8"),
@@ -279,6 +308,26 @@ ok(res.status_code == 200 and
    "attachment" in (res.headers.get("Content-Disposition") or "") and
    "titok-1" in res.get_data(as_text=True),
    "a config letölthető (break-glass, titkokkal)")
+
+bak_nev = (client.get("/api/beallitasok").get_json() or {}).get("backupok", [{}])[0].get("nev")
+res = client.get("/api/beallitasok/backup/" + bak_nev)
+adat_bak = res.get_json() or {}
+ok(res.status_code == 200 and adat_bak.get("maszkolt") and '"***"' in (adat_bak.get("tartalom") or ""),
+   "a .bak megtekinthető, a jelszavak maszkolva")
+res = client.get("/api/beallitasok/backup/" + bak_nev + "?titkok=1")
+adat_bak2 = res.get_json() or {}
+ok(res.status_code == 200 and adat_bak2.get("maszkolt") is False,
+   "titkok=1 esetén a teljes .bak tartalom jön")
+res = client.get("/api/beallitasok/backup/config.json")
+ok(res.status_code == 400, "nem .bak- névre a megtekintő 400")
+
+res = client.get("/api/beallitasok/config/tartalom")
+ok(res.status_code == 200 and (res.get_json() or {}).get("maszkolt")
+   and '"***"' in ((res.get_json() or {}).get("tartalom") or ""),
+   "a jelenlegi config megtekinthető (maszkolva)")
+res = client.get("/api/beallitasok/config/tartalom?titkok=1")
+ok(res.status_code == 200 and (res.get_json() or {}).get("maszkolt") is False,
+   "titkok=1 esetén a jelenlegi config teljes tartalma jön")
 
 res = client.post("/api/beallitasok/backup/..%2F..%2Fetc%2Fpasswd/visszaallitas")
 ok(res.status_code in (400, 404), "a visszaállítás útvonal-bejárást elutasít")
