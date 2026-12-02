@@ -2,11 +2,6 @@
   "HEADLESS": true,
   "SCRAPE_MESSAGES": true,
   "AUTH": {
-    "_comment": "Opcionalis basic auth (Kaneo #16). Elesben PASSWORD_HASH (werkzeug generate_password_hash); a PASSWORD csak teszthez. /health kivetel. #137: a meglevo, de ervenytelen/olvashatatlan config eseten a vedett vegpontok 503-at adnak (fail-closed).",
-    "ENABLED": false,
-    "USERNAME": "",
-    "PASSWORD_HASH": "",
-    "PASSWORD": "",
     "_comment_fiokok": "Fiok-alapu belepes (Kaneo #171). true eseten a /belepes oldalon kell belepni; a fiokokat az admin a Fiokok oldalon kezeli (szerepek: admin = minden + fiokkezeles, szulo = minden gyerek, gyerek = csak a sajat adatai). Alapbol false: ilyenkor a #169 profilvalaszto marad, belepes nincs. A kapcsolo a config.json-bol allithato (ujrainditas nelkul).",
     "FIOKOK": false
   },
