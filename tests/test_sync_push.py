@@ -73,9 +73,9 @@ def hu(d):
 
 
 PUSH = []
-kreta.send_notification = lambda title, message, priority=3, tags=None: (
+kreta.send_notification = lambda title, message, priority=3, tags=None, topic=None: (
     PUSH.append({"title": title, "message": message, "priority": priority,
-                 "tags": tags or []}) or True)
+                 "tags": tags or [], "topic": topic}) or True)
 kreta.NTFY_TOPIC = "teszt-topic"
 kreta.NTFY_NOTIFY_NEW = True
 kreta.NTFY_INCLUDE_NAMES = True

@@ -148,8 +148,8 @@ conn.close()
 
 
 def fake_send(calls):
-    def _send(title, message, priority=3, tags=None):
-        calls.append({"title": title, "message": message})
+    def _send(title, message, priority=3, tags=None, topic=None):
+        calls.append({"title": title, "message": message, "topic": topic})
         return True
     return _send
 

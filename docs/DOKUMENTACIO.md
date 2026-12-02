@@ -2,8 +2,8 @@
 
 | | |
 |---|---|
-| **Dokumentum verziója** | 1.33 |
-| **A rendszer verziója** | v2.11.1 |
+| **Dokumentum verziója** | 1.34 |
+| **A rendszer verziója** | v2.12.0 |
 | **Utolsó frissítés** | 2026-12-02 |
 
 ---
@@ -137,7 +137,7 @@ A profilválasztó **kliensoldali** kényelmi szűrő. Ha valódi elhatárolás 
 belépést (a config minden kérésnél újraolvasódik → **újraindítás nélkül** érvényes;
 `false` esetén a fiókok megmaradnak a DB-ben, de nem kellenek — a #169 marad).
 
-- **Adatmodell (séma v8):** `felhasznalok` (`felhasznalonev` egyedi, `jelszo_hash`
+- **Adatmodell (séma v8, v9-ben értesítés-oszlopokkal):** `felhasznalok` (`felhasznalonev` egyedi, `jelszo_hash`
   scrypt, `nev`, `szerep`, `diak_nev`, `aktiv`, `letrehozva/letrehozta/modositva`,
   `utolso_belepes`). A meglévő adatok `diak_nev` kulcsúak maradnak — nincs átírás.
 - **Szerepek:** `admin` (minden gyerek + fiókkezelés), `szulo` (minden gyerek, nincs
@@ -175,11 +175,36 @@ belépést (a config minden kérésnél újraolvasódik → **újraindítás né
 - **Break-glass:** `tools/felhasznalo.py --lista|--letrehoz|--reset|--deaktival`
   (a napi kezelés a felület; a CLI csak ha kizáródtál).
 - **Korlátok:** nincs regisztráció/e-mail/OAuth/2FA/PIN, nincs jelszó-emlékeztető;
-  a `AUTH.FIOKOK` kapcsoló fájlból állítható; a push/digest továbbra is globális
-  (a szülők topicja), a gyerekek nem kapnak push-t. A belépés a Tailscale/LAN
+  a `AUTH.FIOKOK` kapcsoló fájlból állítható; a push/digest fiókonként címzett
+  (2.3.3), a gyerek csak a sajátját kapja. A belépés a Tailscale/LAN
   hálózati határ **második** rétege, nem az egyetlen védelem.
 - **Tesztek:** `tests/test_felhasznalok.py` (kapcsoló, bootstrap, szerepek, 403-ak,
   jelszóváltás, lockout, belépés-korlátozás).
+
+### 2.3.3. Értesítések fiókonként (#174)
+
+A push/digest címzése a fiók láthatóságát követi (séma **v9**).
+
+- **Adatmodell:** `felhasznalok.ntfy_topic` (egyéni téma, gyereknél), valamint
+  `ertesites_sync` és `ertesites_digest` kapcsolók (minden fióknál, alap: be).
+- **Címzés:** a `config.json` `NTFY.TOPIC` a **globális** téma (szülő/admin és
+  hibariasztás); a gyerek-fiók saját témát állít be. A digest gyerekenként készül:
+  a gyerek a sajátját a saját témájára kapja, a szülő/admin a globális témára
+  (minden gyerekét). A sync-push gyerekenként csak a saját deltát tartalmazza.
+- **Kapcsolók:** mindenki a `/ertesitesek` oldalon állítja a sync/digest kérést;
+  ha a szülő/admin mindkettőt kikapcsolja, a globális témára nem megy üzenet.
+- **Hibariasztás:** csak a globális témára (szülő/admin), gyerek soha. Mivel a
+  szülő és az admin ugyanazt a globális témát használja, a riasztást a
+  gyakorlatban mindkettő megkapja; külön admin-téma esetén lehetne szétválasztani.
+- **UI:** `/ertesitesek` — gyerek: saját téma (beállítás/generálás/törlés, másolás,
+  teszt); szülő/admin: globális téma + a gyerekek témái read-only, saját
+  kapcsolók. API: `PUT /api/ertesitesek`, `PUT /api/ertesitesek/tema`,
+  `POST /api/ertesitesek/teszt`; kikapcsolt fiók-módban az oldal 404.
+- **Biztonság:** a téma neve titok (128 bites véletlen, `sulihub-…`), egyedi
+  fiókonként, nem lehet a globális téma; a gyerek nem láthatja más témáját, a
+  szülő/admin igen. A téma naplóba nem kerül.
+- **Tesztek:** `tests/test_ertesites.py` (séma, téma-validáció/ütközés, láthatóság,
+  sync/digest routing, hibariasztás, teszt üzenet).
 
 ### 2.4. Mobil használat (telefon)
 

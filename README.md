@@ -28,7 +28,7 @@ a saját szerveren maradnak.
 > [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md). A saját kód **MIT licenc**
 > alatt áll: [`LICENSE`](LICENSE).
 
-**Legutóbbi kiadás:** `v2.11.1` (2026-12-02) | [Kiadások](https://github.com/reitam/sulihub/releases)
+**Legutóbbi kiadás:** `v2.12.0` (2026-12-02) | [Kiadások](https://github.com/reitam/sulihub/releases)
 
 ---
 
@@ -185,13 +185,31 @@ Alapból **nincs belépés** — a profilválasztó működik. Ha a `config.json
  a további felnőttfiókok (jelszó, szerep, diák, aktív állapot; a jelszó **sosem
  olvasható vissza**, csak beállítható).
 - A jelszóváltás a fiók többi munkamenetét kilépteti; az utolsó aktív admin nem
- deaktiválható. A szülő/admin továbbra is kapja a napi összefoglalót és a push-t.
+ deaktiválható. A szülő/admin a **Értesítések** oldalon kapcsolhatja be/ki a napi
+ összefoglalót és a push-t.
 - **Jelszó:** mindenki a fejléc menü **Jelszóváltás** pontjával (`/jelszo`) cserélheti
  a sajátját (a jelenlegi jelszó megadásával); az **admin** a Fiókok oldalon bármelyik
  fiókhoz adhat új jelszót (kulcs ikon vagy szerkesztés). A jelszó sosem olvasható vissza.
 - Ha kizáródsz: `python tools/felhasznalo.py --lista` / `--reset <felhasználónév>`.
 - A belépés kikapcsolásához a `config.json`-ban `AUTH.FIOKOK: false` (a fiókok
  megmaradnak, a profilválasztó veszi át a helyüket).
+
+### 🔔 Értesítések fiókonként
+
+A fejléc fiók-menüjének **Értesítések** pontja (`/ertesitesek`) mindenkinek elérhető:
+
+- **Gyerek:** saját ntfy-témát adhat meg (vagy generálhat), és **csak a saját**
+  eseményeiről kap digestet és „új adatok” push-t. A témát az admin és a szülő is
+  látja (de csak a gyerek állíthatja).
+- **Szülő/admin:** a `config.json` `NTFY.TOPIC` **globális** témáját használja;
+  a gyerekek témái read-only listában látszanak.
+- **Mindenki** külön kapcsolhatja a **sync** (új adatok) és a **digest** (esti
+  összefoglaló) üzeneteket.
+- **Hibariasztás** (szinkronhiba, token-lejárat) csak a globális témára megy —
+  gyerek soha nem kap ilyet. Mivel a szülő és az admin ugyanazt a globális témát
+  használja, a riasztást a gyakorlatban mindkettő megkapja.
+- A téma neve **titok**: hosszú, véletlen; az ntfy appban erre a névre kell
+  feliratkozni. A „Teszt üzenet” gombbal ellenőrizhető.
 
 ### 📊 Iskolai események
 - DataTables táblázat: szűrés gyermek, típus, tantárgy, aktív/lejárt, dátumtartomány szerint;

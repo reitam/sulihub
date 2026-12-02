@@ -86,6 +86,10 @@ EXPECTED_RULES = [
     ("/api/felhasznalok", ["GET", "POST"]),
     ("/api/felhasznalok/<int:uid>", ["PUT"]),
     ("/api/felhasznalok/<int:uid>/jelszo", ["POST"]),
+    ("/ertesitesek", ["GET"]),
+    ("/api/ertesitesek", ["PUT"]),
+    ("/api/ertesitesek/tema", ["PUT"]),
+    ("/api/ertesitesek/teszt", ["POST"]),
 ]
 
 _hibak = []

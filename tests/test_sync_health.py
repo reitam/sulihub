@@ -43,8 +43,8 @@ import app as kreta  # noqa: E402
 
 _hibak = []
 push = []
-kreta.send_notification = lambda title, message, priority=3, tags=None: (
-    push.append((title, message, priority)) or True)
+kreta.send_notification = lambda title, message, priority=3, tags=None, topic=None: (
+    push.append((title, message, priority, topic)) or True)
 kreta.NTFY_TOPIC = "teszt-topic"
 
 

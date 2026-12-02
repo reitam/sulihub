@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Értesítések – SuliHub</title>
+<link rel="icon" type="image/png" href="{{ url_for('static', filename='img/sulihub-favicon.png') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='vendor/bootstrap/5.3.0/bootstrap.min.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='vendor/fontawesome/6.4.0/css/all.min.css') }}">
+<style>
+    body {
+        min-height: 100vh; display: flex; align-items: flex-start; justify-content: center;
+        background: linear-gradient(180deg, #f4f8ff 0%, #e8f0fb 100%);
+        font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+        padding: 1.5rem 1rem;
+    }
+    .ertes-kartya {
+        width: 100%; max-width: 760px; background: #fff; border: 1px solid #e3ebf7;
+        border-radius: 16px; box-shadow: 0 10px 30px rgba(13, 110, 253, .10);
+        padding: 1.5rem 1.5rem 1.2rem;
+    }
+    .ertes-cim { font-weight: 700; color: #0b2a6b; font-size: 1.1rem; }
+    .tema-kod {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: .85rem; background: #f1f5f9; border: 1px solid #e2e8f0;
+        border-radius: 6px; padding: .12rem .4rem; word-break: break-all;
+    }
+    .gyerek-tema { font-size: .85rem; }
+</style>
+</head>
+<body>
+<div class="ertes-kartya">
+    <div class="d-flex align-items-center gap-2 mb-3">
+        <a href="{{ url_for('pages.index') }}" class="text-decoration-none">
+            <img src="{{ url_for('static', filename='img/sulihub-logo.png') }}" alt="SuliHub" style="width: 104px; height: auto;">
+        </a>
+        <div class="ms-auto text-end small">
+            <div class="fw-semibold">{{ felhasznalo.nev }}</div>
+            <div class="text-muted">{{ felhasznalo_szerep }}</div>
+        </div>
+    </div>
+    <div class="ertes-cim mb-3"><i class="fa-solid fa-bell me-2"></i>Értesítések</div>
+
+    <div id="ertesUzenet" class="alert d-none py-2 px-3 small" role="status"></div>
+
+    {% if felhasznalo.szerep != 'gyerek' and not globalis_tema %}
+    <div class="alert alert-warning py-2 px-3 small">
+        A rendszer globális ntfy-témája nincs beállítva (<code>config.json</code> → <code>NTFY.TOPIC</code>),
+        ezért a szülő/admin értesítések nem mennek ki.
+    </div>
+    {% endif %}
+
+    <h6 class="fw-semibold mb-2">Mit kérsz?</h6>
+    <div class="form-check form-switch mb-1">
+        <input class="form-check-input" type="checkbox" id="kapcsSync"
+               {% if felhasznalo.ertesites_sync %}checked{% endif %}>
+        <label class="form-check-label small" for="kapcsSync">
+            Új adatok értesítése (szinkron után)
+        </label>
+    </div>
+    <div class="form-check form-switch mb-2">
+        <input class="form-check-input" type="checkbox" id="kapcsDigest"
+               {% if felhasznalo.ertesites_digest %}checked{% endif %}>
+        <label class="form-check-label small" for="kapcsDigest">
+            Esti összefoglaló (digest)
+        </label>
+    </div>
+
+    <hr>
+
+    {% if felhasznalo.szerep == 'gyerek' %}
+    <h6 class="fw-semibold mb-2">Saját ntfy-téma</h6>
+    <p class="text-muted small mb-2">
+        Erre a témára <strong>csak a saját</strong> eseményeidről kapsz értesítést.
+        Iratkozz fel rá az ntfy appban (a téma neve működik jelszóként is — ne oszd meg mással).
+    </p>
+    <div class="input-group mb-2">
+        <input class="form-control" id="sajatTema" value="{{ fiok_tema }}"
+               placeholder="pl. sulihub-sajat-tema" autocomplete="off" spellcheck="false">
+        <button class="btn btn-outline-secondary" type="button" id="ujTemaGomb" title="Új véletlen téma">
+            <i class="fa-solid fa-rotate"></i>
+        </button>
+        <button class="btn btn-outline-secondary" type="button" id="masolTema" title="Másolás">
+            <i class="fa-solid fa-copy"></i>
+        </button>
+    </div>
+    <div class="form-text mb-2">3–64 karakter: betű, szám, kötőjel, alsóvonás. Üresen hagyva kikapcsolod.</div>
+    <div class="d-flex gap-2 mb-2">
+        <button class="btn btn-primary btn-sm" type="button" id="mentTema">
+            <i class="fa-solid fa-floppy-disk me-1"></i>Téma mentése
+        </button>
+        <button class="btn btn-outline-secondary btn-sm" type="button" id="tesztGomb">
+            <i class="fa-solid fa-paper-plane me-1"></i>Teszt üzenet
+        </button>
+    </div>
+    {% else %}
+    <h6 class="fw-semibold mb-2">Globális ntfy-téma (szülő/admin)</h6>
+    {% if globalis_tema %}
+    <div class="d-flex align-items-center gap-2 mb-2">
+        <span class="tema-kod">{{ globalis_tema }}</span>
+        <button class="btn btn-outline-secondary btn-sm" type="button" id="masolTema" title="Másolás">
+            <i class="fa-solid fa-copy"></i>
+        </button>
+        <button class="btn btn-outline-secondary btn-sm" type="button" id="tesztGomb">
+            <i class="fa-solid fa-paper-plane me-1"></i>Teszt
+        </button>
+    </div>
+    <p class="text-muted small mb-2">
+        A szülő és az admin ezt a témát használja; a gyerekek a sajátjukat.
+    </p>
+    {% else %}
+    <p class="text-muted small mb-2">Nincs beállítva globális téma.</p>
+    {% endif %}
+
+    <h6 class="fw-semibold mb-2 mt-3">Gyerekek témái</h6>
+    {% if gyerekek %}
+    <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0">
+            <thead>
+                <tr>
+                    <th>Fiók</th>
+                    <th>Diák</th>
+                    <th>ntfy-téma</th>
+                    <th class="text-center">Sync</th>
+                    <th class="text-center">Digest</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for g in gyerekek %}
+                <tr>
+                    <td class="small">{{ g.nev }} <span class="text-muted">({{ g.felhasznalonev }})</span></td>
+                    <td class="small">{{ g.diak_nev }}</td>
+                    <td class="gyerek-tema">
+                        {% if g.ntfy_topic %}<span class="tema-kod">{{ g.ntfy_topic }}</span>
+                        {% else %}<span class="text-muted">nincs beállítva</span>{% endif %}
+                    </td>
+                    <td class="text-center">{% if g.sync %}<i class="fa-solid fa-check text-success"></i>{% else %}<span class="text-muted">–</span>{% endif %}</td>
+                    <td class="text-center">{% if g.digest %}<i class="fa-solid fa-check text-success"></i>{% else %}<span class="text-muted">–</span>{% endif %}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <p class="text-muted small mb-0">Nincs aktív gyerek-fiók.</p>
+    {% endif %}
+    {% endif %}
+
+    <div class="d-flex gap-2 mt-4">
+        <a href="{{ url_for('pages.index') }}" class="btn btn-outline-secondary flex-fill">
+            <i class="fa-solid fa-arrow-left me-1"></i>Vissza
+        </a>
+    </div>
+</div>
+
+<script>
+(function () {
+    'use strict';
+    const $ = (id) => document.getElementById(id);
+
+    function uzenet(szoveg, tipus) {
+        const el = $('ertesUzenet');
+        el.className = 'alert py-2 px-3 small alert-' + (tipus || 'success');
+        el.textContent = szoveg;
+        el.classList.remove('d-none');
+    }
+
+    async function api(method, url, body) {
+        const res = await fetch(url, {
+            method: method,
+            headers: {'Content-Type': 'application/json'},
+            credentials: 'same-origin',
+            body: body === undefined ? undefined : JSON.stringify(body),
+        });
+        const adat = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(adat.error || ('HTTP ' + res.status));
+        return adat;
+    }
+
+    async function kapcsolokMentese() {
+        try {
+            await api('PUT', '/api/ertesitesek', {
+                sync: $('kapcsSync').checked,
+                digest: $('kapcsDigest').checked,
+            });
+            uzenet('A beállítás mentve.', 'success');
+        } catch (e) {
+            uzenet('Hiba: ' + e.message, 'danger');
+        }
+    }
+
+    if ($('kapcsSync')) $('kapcsSync').addEventListener('change', kapcsolokMentese);
+    if ($('kapcsDigest')) $('kapcsDigest').addEventListener('change', kapcsolokMentese);
+
+    if ($('mentTema')) {
+        $('mentTema').addEventListener('click', async function () {
+            try {
+                const adat = await api('PUT', '/api/ertesitesek/tema',
+                    {topic: $('sajatTema').value.trim()});
+                $('sajatTema').value = adat.topic || '';
+                uzenet(adat.topic ? 'A téma mentve.' : 'A téma törölve — nem kapsz értesítést.',
+                       'success');
+            } catch (e) {
+                uzenet('Hiba: ' + e.message, 'danger');
+            }
+        });
+        $('ujTemaGomb').addEventListener('click', async function () {
+            try {
+                const adat = await api('PUT', '/api/ertesitesek/tema', {topic: '__uj__'});
+                $('sajatTema').value = adat.topic || '';
+                uzenet('Új téma kész — iratkozz fel rá az ntfy appban.', 'success');
+            } catch (e) {
+                uzenet('Hiba: ' + e.message, 'danger');
+            }
+        });
+    }
+
+    if ($('masolTema')) {
+        $('masolTema').addEventListener('click', async function () {
+            const forras = $('sajatTema') || document.querySelector('.tema-kod');
+            const szoveg = forras && ('value' in forras ? forras.value
+                                                         : forras.textContent.trim());
+            if (!szoveg) return uzenet('Nincs téma a vágólapra.', 'warning');
+            try {
+                await navigator.clipboard.writeText(szoveg);
+                uzenet('A téma a vágólapon.', 'success');
+            } catch (e) {
+                uzenet('A másolás nem sikerült: ' + e.message, 'warning');
+            }
+        });
+    }
+
+    if ($('tesztGomb')) {
+        $('tesztGomb').addEventListener('click', async function () {
+            try {
+                await api('POST', '/api/ertesitesek/teszt');
+                uzenet('Teszt üzenet elküldve — nézd meg az ntfy appot.', 'success');
+            } catch (e) {
+                uzenet('Hiba: ' + e.message, 'danger');
+            }
+        });
+    }
+})();
+</script>
+</body>
+</html>

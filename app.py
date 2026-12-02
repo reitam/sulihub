@@ -304,6 +304,98 @@ def jelszo():
     return render_template("jelszo.html", hiba=hiba, siker=siker), (400 if hiba else 200)
 
 
+@app.get("/ertesitesek")
+def ertesitesek_page():
+    """Értesítések (Kaneo #174): saját téma/kapcsolók, szülőnek/adminnak a gyerekeké."""
+    if not kreta_felhasznalok.fiokok_engedelyezve():
+        abort(404)
+    user = g.get("felhasznalo") or kreta_felhasznalok.current_user()
+    if not user:
+        return redirect(url_for("belepes", next=request.full_path))
+    gyerekek = []
+    if user["szerep"] in ("admin", "szulo"):
+        for fiok in kreta_felhasznalok.active_accounts("gyerek"):
+            gyerekek.append({
+                "nev": fiok["nev"],
+                "felhasznalonev": fiok["felhasznalonev"],
+                "diak_nev": fiok.get("diak_nev") or "",
+                "ntfy_topic": (fiok.get("ntfy_topic") or "").strip(),
+                "sync": bool(fiok.get("ertesites_sync")),
+                "digest": bool(fiok.get("ertesites_digest")),
+            })
+    return render_template(
+        "ertesitesek.html",
+        felhasznalo=user,
+        fiok_tema=(user.get("ntfy_topic") or "").strip(),
+        globalis_tema=_ntfy_target()[1] if NTFY_TOPIC else "",
+        gyerekek=gyerekek,
+        app_version=get_app_version(),
+    )
+
+
+@app.put("/api/ertesitesek")
+def api_ertesitesek():
+    """A saját sync/digest kapcsolók mentése (bármely belépett fiók)."""
+    user = g.get("felhasznalo") or kreta_felhasznalok.current_user()
+    if not user:
+        return jsonify({"error": "Bejelentkezés szükséges."}), 401
+    data = request.get_json(silent=True) or {}
+    sync = bool(data["sync"]) if "sync" in data else None
+    digest = bool(data["digest"]) if "digest" in data else None
+    try:
+        kreta_felhasznalok.set_ertesites(user["id"], sync=sync, digest=digest)
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+    friss = kreta_felhasznalok.get_user(user["id"]) or {}
+    return jsonify({"status": "ok", "sync": bool(friss.get("ertesites_sync")),
+                    "digest": bool(friss.get("ertesites_digest"))})
+
+
+@app.put("/api/ertesitesek/tema")
+def api_ertesitesek_tema():
+    """A gyerek saját ntfy-témájának beállítása/törlése/újragenerálása (#174)."""
+    user = g.get("felhasznalo") or kreta_felhasznalok.current_user()
+    if not user:
+        return jsonify({"error": "Bejelentkezés szükséges."}), 401
+    if user["szerep"] != "gyerek":
+        return jsonify({"error": "Egyéni témát csak gyerek-fiók állíthat be."}), 403
+    data = request.get_json(silent=True) or {}
+    tema = str(data.get("topic") or "").strip()
+    if tema == "__uj__":
+        tema = kreta_felhasznalok.new_topic()
+    try:
+        tema = kreta_felhasznalok.set_topic(user["id"], tema, NTFY_TOPIC)
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+    return jsonify({"status": "ok", "topic": tema})
+
+
+ERTESITES_TESZT_KORLAT_SEC = 10
+_ertesites_teszt_utolso: dict[int, float] = {}
+
+
+@app.post("/api/ertesitesek/teszt")
+def api_ertesitesek_teszt():
+    """Teszt üzenet a saját címre (gyerek: saját téma, szülő/admin: globális)."""
+    user = g.get("felhasznalo") or kreta_felhasznalok.current_user()
+    if not user:
+        return jsonify({"error": "Bejelentkezés szükséges."}), 401
+    most = time.time()
+    if most - _ertesites_teszt_utolso.get(int(user["id"]), 0) < ERTESITES_TESZT_KORLAT_SEC:
+        return jsonify({"error": "Túl gyakori kérés — várj néhány másodpercet."}), 429
+    cel = ((user.get("ntfy_topic") or "").strip()
+           if user["szerep"] == "gyerek" else NTFY_TOPIC)
+    if not cel:
+        return jsonify({"error": "Nincs beállított ntfy-téma."}), 400
+    if not send_notification(
+            "SuliHub – teszt",
+            "Ez egy teszt üzenet. Ha látod, az értesítés működik.",
+            2, ["white_check_mark"], topic=cel):
+        return jsonify({"error": "Az üzenet nem indult el (nincs téma)."}), 400
+    _ertesites_teszt_utolso[int(user["id"])] = most
+    return jsonify({"status": "ok"})
+
+
 def _felhasznalo_json(user: dict) -> dict:
     return {
         "id": user["id"],
@@ -313,6 +405,9 @@ def _felhasznalo_json(user: dict) -> dict:
         "szerep_nev": kreta_felhasznalok.SZEREP_NEV.get(user["szerep"], user["szerep"]),
         "diak_nev": user.get("diak_nev") or "",
         "aktiv": bool(user["aktiv"]),
+        "ntfy_topic": (user.get("ntfy_topic") or "").strip(),
+        "ertesites_sync": bool(user.get("ertesites_sync")),
+        "ertesites_digest": bool(user.get("ertesites_digest")),
         "letrehozva": user.get("letrehozva") or "",
         "utolso_belepes": user.get("utolso_belepes") or "",
     }
@@ -790,7 +885,7 @@ def _http_post_ntfy(url, data, headers, timeout):
         return resp.status
 
 
-def _ntfy_target():
+def _ntfy_target(topic=None):
     """
     Visszaadja (publish_url, topic) párban.
 
@@ -800,10 +895,17 @@ def _ntfy_target():
 
     A backup-script konvenciója szerint a NTFY_TOPIC lehet teljes URL is
     (https://ntfy.sh/kreta-xyz); ilyenkor a topic az utolsó path-szegmens.
+    Egyéni `topic` esetén is elfogadjuk a teljes URL-t.
     """
+    if topic:
+        t = str(topic).strip()
+        if t.startswith("http://") or t.startswith("https://"):
+            base, _, name = t.rstrip("/").rpartition("/")
+            return (base or NTFY_URL), name
+        return NTFY_URL, t
     if NTFY_TOPIC.startswith("http://") or NTFY_TOPIC.startswith("https://"):
-        base, _, topic = NTFY_TOPIC.rstrip("/").rpartition("/")
-        return (base or NTFY_URL), topic
+        base, _, topic_name = NTFY_TOPIC.rstrip("/").rpartition("/")
+        return (base or NTFY_URL), topic_name
     return NTFY_URL, NTFY_TOPIC
 
 
@@ -871,7 +973,8 @@ def has_new_information(new_events, new_messages=None, new_hianyzasok=None):
                for h in (new_hianyzasok or {}).values())
 
 
-def _sync_detail_block(new_events, new_messages, new_hianyzasok, since=None):
+def _sync_detail_block(new_events, new_messages, new_hianyzasok, since=None,
+                       include_names=None):
     """A futás **delta** blokkja a push-hoz (diákonként).
 
     Csak az adott futásban beérkezett tételeket listázza — a `letrehozva`
@@ -879,7 +982,12 @@ def _sync_detail_block(new_events, new_messages, new_hianyzasok, since=None):
     digesttel azonos formában. A nap korábbi eseményei és a „Holnap esedékes"
     blokk **nem** ismétlődnek: azok az esti digestben vannak. Ha a diáknál a
     DB-ből nem található megjeleníthető új sor, a darabszámos összegzés marad.
+
+    `include_names`: felülírja a globális `NTFY_INCLUDE_NAMES` beállítást
+    (a gyerek saját üzenetében a saját neve szerepelhet).
     """
+    if include_names is None:
+        include_names = NTFY_INCLUDE_NAMES
     diakok = list(dict.fromkeys(
         list(new_events or {}) + list(new_messages or {}) + list(new_hianyzasok or {})
     ))
@@ -898,7 +1006,7 @@ def _sync_detail_block(new_events, new_messages, new_hianyzasok, since=None):
         conn = None
     try:
         for idx, diak in enumerate(diakok, 1):
-            label = diak if NTFY_INCLUDE_NAMES else f"{idx}. gyermek"
+            label = diak if include_names else f"{idx}. gyermek"
             adat = {}
             if conn is not None and since is not None:
                 try:
@@ -950,20 +1058,22 @@ def _ntfy_priority(value):
         return 3
 
 
-def send_notification(title, message, priority=3, tags=None):
+def send_notification(title, message, priority=3, tags=None, topic=None):
     """
-    ntfy push küldése háttérszálban. Ha nincs NTFY_TOPIC, csendben nem tesz semmit.
-    A JSON publish API-t használjuk (a fejlécek nem bírnak el ékezetet).
-    A priority a JSON API-ban SZÁM (1=min … 5=max) — szöveges értéket 400-zal elutasít,
-    ezért itt alakítjuk át.
+    ntfy push küldése háttérszálban. Ha nincs téma (sem egyéni, sem globális),
+    csendben nem tesz semmit. A JSON publish API-t használjuk (a fejlécek nem
+    bírnak el ékezetet). A priority a JSON API-ban SZÁM (1=min … 5=max).
     """
-    if not NTFY_TOPIC:
+    if topic is None and not NTFY_TOPIC:
         return False
 
-    url, topic = _ntfy_target()
+    url, cel = _ntfy_target(topic)
+    if not cel:
+        return False
+
     payload = json.dumps(
         {
-            "topic": topic,
+            "topic": cel,
             "title": title,
             "message": message,
             "priority": _ntfy_priority(priority),
@@ -987,6 +1097,56 @@ def send_notification(title, message, priority=3, tags=None):
     return True
 
 
+def _ertesites_kapcsolo(user, tipus):
+    """A fiók adott értesítés-típusa be van-e kapcsolva (sync/digest)."""
+    return bool((user or {}).get(f"ertesites_{tipus}", True))
+
+
+def _globalis_cimzett(tipus):
+    """A globális ntfy-téma, ha van olyan aktív szülő/admin, aki kéri az adott típust.
+
+    Ha a fiók-mód ki van kapcsolva (vagy még nincs aktív fiók), a régi, nyitott
+    viselkedés él: a globális téma minden értesítést megkap.
+    """
+    if not NTFY_TOPIC:
+        return ""
+    if (not kreta_felhasznalok.fiokok_engedelyezve()
+            or not kreta_felhasznalok.has_active_users()):
+        return NTFY_TOPIC
+    for user in kreta_felhasznalok.active_accounts():
+        if user["szerep"] in ("admin", "szulo") and _ertesites_kapcsolo(user, tipus):
+            return NTFY_TOPIC
+    return ""
+
+
+def _gyerek_cimzett(diak, tipus):
+    """A diák saját gyerek-fiókjának témája, ha kéri az adott típust ("" ha nincs)."""
+    nev = str(diak or "").strip()
+    for user in kreta_felhasznalok.active_accounts("gyerek"):
+        if ((user.get("diak_nev") or "").strip() == nev
+                and _ertesites_kapcsolo(user, tipus)):
+            return str(user.get("ntfy_topic") or "").strip()
+    return ""
+
+
+def _hiba_cimzett():
+    """Hibariasztás: csak szülő (ha nincs, admin); gyerek soha.
+
+    A szülő és az admin ugyanazt a globális témát használja, ezért a globális
+    témára küldött riasztást a gyakorlatban mindkettő megkapja — a gyerekek nem.
+    Nyitott módban (nincs fiók) a régi viselkedés: globális téma.
+    """
+    if (not kreta_felhasznalok.fiokok_engedelyezve()
+            or not kreta_felhasznalok.has_active_users()):
+        return NTFY_TOPIC
+    accounts = kreta_felhasznalok.active_accounts()
+    if any(u["szerep"] == "szulo" for u in accounts):
+        return NTFY_TOPIC
+    if any(u["szerep"] == "admin" for u in accounts):
+        return NTFY_TOPIC
+    return ""
+
+
 def notify_sync_result(status, failed_students, trigger, duration_min, ok_count=None, total=None,
                        new_events=None, new_messages=None, new_hianyzasok=None,
                        health_alert=None, since=None):
@@ -1006,8 +1166,12 @@ def notify_sync_result(status, failed_students, trigger, duration_min, ok_count=
     details = (_sync_detail_block(new_events, new_messages, new_hianyzasok, since)
                if has_new else "")
     details_block = ("\n\n" + details) if details else ""
+    hiba_tema = _hiba_cimzett()
+    globalis_tema = _globalis_cimzett("sync")
 
     if status == "done_with_errors":
+        if not hiba_tema:
+            return False
         if failed_students and NTFY_INCLUDE_NAMES:
             detail = f"Nem frissült: {failed_txt}"
         elif failed_students:
@@ -1019,45 +1183,83 @@ def notify_sync_result(status, failed_students, trigger, duration_min, ok_count=
             title, message, priority, tags = health_alert
             return send_notification(
                 title, _limit_ntfy_message(f"{message}\n\n{summary}" + details_block),
-                priority, tags)
+                priority, tags, topic=hiba_tema)
         return send_notification(
             "KRÉTA szinkron: részleges hiba",
             _limit_ntfy_message(summary + details_block),
             3,
             ["warning"],
+            topic=hiba_tema,
         )
 
     if status == "error":
+        if not hiba_tema:
+            return False
         summary = (f"A {trigger_label(trigger)} szinkron hibával ért véget "
                    f"({duration_min:.1f} perc). Részletek a Rendszernaplóban.")
         if health_alert:
             title, message, priority, tags = health_alert
             return send_notification(
                 title, _limit_ntfy_message(f"{message}\n\n{summary}" + details_block),
-                priority, tags)
+                priority, tags, topic=hiba_tema)
         return send_notification(
             "KRÉTA szinkron: HIBA",
             _limit_ntfy_message(summary + details_block),
             4,
             ["rotating_light"],
+            topic=hiba_tema,
         )
 
     if status == "done":
         # Sikeres, de nincs új információ -> nincs push (Kaneo #128).
         if not has_new or not NTFY_NOTIFY_NEW:
             return False
-        if ok_count is not None and total is not None:
-            detail = f"{ok_count}/{total} diák frissült."
-        else:
-            detail = "Minden diák adata frissült."
-        return send_notification(
-            "SuliHub – új adatok",
-            _limit_ntfy_message(
-                f"{trigger_label(trigger)} futás · {duration_min:.1f} perc · {detail}"
-                + details_block),
-            3,
-            ["inbox_tray"],
-        )
+
+        kuldve = False
+        # 1) A szülő/admin összesített üzenete a globális témára.
+        if globalis_tema:
+            if ok_count is not None and total is not None:
+                detail = f"{ok_count}/{total} diák frissült."
+            else:
+                detail = "Minden diák adata frissült."
+            if send_notification(
+                "SuliHub – új adatok",
+                _limit_ntfy_message(
+                    f"{trigger_label(trigger)} futás · {duration_min:.1f} perc · {detail}"
+                    + details_block),
+                3,
+                ["inbox_tray"],
+                topic=globalis_tema,
+            ):
+                kuldve = True
+
+        # 2) Gyerekenként külön, CSAK a saját delta (Kaneo #174).
+        diakok = list(dict.fromkeys(
+            list(new_events or {}) + list(new_messages or {})
+            + list(new_hianyzasok or {})
+        ))
+        for diak in diakok:
+            sajat_tema = _gyerek_cimzett(diak, "sync")
+            if not sajat_tema or sajat_tema == globalis_tema:
+                continue
+            sajat = _sync_detail_block(
+                {diak: (new_events or {}).get(diak) or {}},
+                {diak: (new_messages or {}).get(diak, 0)},
+                {diak: (new_hianyzasok or {}).get(diak) or {}},
+                since, include_names=True)
+            if not sajat:
+                continue
+            if send_notification(
+                "SuliHub – új adatok",
+                _limit_ntfy_message(
+                    f"{trigger_label(trigger)} futás · {duration_min:.1f} perc"
+                    f"\n\n{sajat}"),
+                3,
+                ["inbox_tray"],
+                topic=sajat_tema,
+            ):
+                kuldve = True
+        return kuldve
     return False
 
 
@@ -1260,7 +1462,9 @@ def _maybe_send_digests(now=None):
     """
     now = now or _now()
     settings = digest_settings()
-    if not settings.get("enabled") or not NTFY_TOPIC:
+    if not settings.get("enabled"):
+        return 0
+    if not NTFY_TOPIC and not kreta_felhasznalok.has_active_users():
         return 0
     if sync_state.get("running") or not os.path.exists(DB_FILE):
         return 0
@@ -1301,13 +1505,32 @@ def _maybe_send_digests(now=None):
         except Exception as exc:  # noqa: BLE001 — egy diák hibája ne állítsa meg a többit
             print(f"[Digest] {diak}: nem sikerült összeállítani ({exc})")
             continue
-        if not send_notification(cim, torzs, 2, ["memo"]):
+
+        # Címzettek (Kaneo #174): a globális téma a szülőnek/adminnak, a gyerek
+        # csak a saját témájára kapja a saját összefoglalóját.
+        cimek = []
+        if _globalis_cimzett("digest"):
+            cimek.append(NTFY_TOPIC)
+        sajat = _gyerek_cimzett(diak, "digest")
+        if sajat and sajat not in cimek:
+            cimek.append(sajat)
+        if not cimek:
+            set_meta(key, now.date().isoformat())
+            _append_sync_log(f"[Digest] {diak}: nincs értesítési címzett — kihagyva")
+            continue
+
+        elkuldve = False
+        for cel in cimek:
+            if send_notification(cim, torzs, 2, ["memo"], topic=cel):
+                elkuldve = True
+        if not elkuldve:
             break
         set_meta(key, now.date().isoformat())
         set_meta(kreta_digest.DIGEST_LAST_AT_PREFIX + diak,
                  now.strftime("%Y-%m-%dT%H:%M:%S"))
         sent += 1
-        _append_sync_log(f"[Digest] {diak}: esti összefoglaló elküldve")
+        _append_sync_log(
+            f"[Digest] {diak}: esti összefoglaló elküldve ({len(cimek)} címzett)")
     return sent
 
 

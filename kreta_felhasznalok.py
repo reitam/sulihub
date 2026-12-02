@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-Fiókok és jogosultság (Kaneo #171, séma v8).
+Fiókok és jogosultság (Kaneo #171, séma v8; értesítések #174, v9).
 
 A felhasználók a `felhasznalok` táblában élnek; a jelszó `werkzeug` scrypt
 hash. A belépés **Flask-sessionnel** megy (aláírt süti), a védelmet az app
@@ -29,6 +29,9 @@ SZEREPEK = ("admin", "szulo", "gyerek")
 SZEREP_NEV = {"admin": "Admin", "szulo": "Szülő", "gyerek": "Diák"}
 MIN_JELSZO = 8
 FELHASZNALONEV_RE = re.compile(r"^[a-zA-Z0-9._-]{3,32}$")
+# ntfy-téma: betű/szám/kötőjel/alsóvonás, 3–64 karakter (a szolgáltatás korlátja).
+NTFY_TOPIC_RE = re.compile(r"^[A-Za-z0-9_-]{3,64}$")
+NTFY_TOPIC_PREFIX = "sulihub-"
 
 DDL = """
 CREATE TABLE IF NOT EXISTS felhasznalok (
@@ -42,7 +45,10 @@ CREATE TABLE IF NOT EXISTS felhasznalok (
     letrehozva TEXT,
     letrehozta TEXT,
     modositva TEXT,
-    utolso_belepes TEXT
+    utolso_belepes TEXT,
+    ntfy_topic TEXT,
+    ertesites_sync INTEGER NOT NULL DEFAULT 1,
+    ertesites_digest INTEGER NOT NULL DEFAULT 1
 )
 """
 
@@ -79,12 +85,21 @@ def active_students() -> list[str]:
 
 
 def ensure_schema(conn: sqlite3.Connection | None = None) -> None:
-    """A `felhasznalok` tábla létrehozása (idempotens; a v8 migráció is ezt hívja)."""
+    """A `felhasznalok` tábla létrehozása (idempotens; a v8/v9 migráció is ezt hívja)."""
     own = conn is None
     if own:
         conn = get_db_connection()
     try:
         conn.execute(DDL)
+        # Meglévő (v8) táblánál az új értesítés-oszlopok pótlása.
+        oszlopok = {row[1] for row in conn.execute("PRAGMA table_info(felhasznalok)")}
+        for nev, ddl in (
+            ("ntfy_topic", "ntfy_topic TEXT"),
+            ("ertesites_sync", "ertesites_sync INTEGER NOT NULL DEFAULT 1"),
+            ("ertesites_digest", "ertesites_digest INTEGER NOT NULL DEFAULT 1"),
+        ):
+            if nev not in oszlopok:
+                conn.execute(f"ALTER TABLE felhasznalok ADD COLUMN {ddl}")
         conn.execute(
             "CREATE INDEX IF NOT EXISTS idx_felhasznalok_szerep"
             " ON felhasznalok(szerep, aktiv)")
@@ -101,6 +116,8 @@ def _now() -> str:
 def _row_to_dict(row) -> dict:
     data = dict(row)
     data["aktiv"] = bool(data.get("aktiv"))
+    data["ertesites_sync"] = bool(data.get("ertesites_sync", 1))
+    data["ertesites_digest"] = bool(data.get("ertesites_digest", 1))
     return data
 
 
@@ -166,6 +183,103 @@ def count_active_admins() -> int:
             "SELECT COUNT(*) FROM felhasznalok WHERE szerep = 'admin' AND aktiv = 1"
         ).fetchone()
         return int(row[0]) if row else 0
+    finally:
+        conn.close()
+
+
+def active_accounts(szerep: str | None = None) -> list[dict]:
+    """Aktív fiókok (opcionálisan szerepre szűrve) — értesítés-címzéshez."""
+    conn = get_db_connection()
+    try:
+        if szerep:
+            rows = conn.execute(
+                "SELECT * FROM felhasznalok WHERE aktiv = 1 AND szerep = ?"
+                " ORDER BY id", (szerep,)).fetchall()
+        else:
+            rows = conn.execute(
+                "SELECT * FROM felhasznalok WHERE aktiv = 1 ORDER BY id").fetchall()
+        return [_row_to_dict(r) for r in rows]
+    finally:
+        conn.close()
+
+
+def topic_for_student(diak_nev: str) -> str:
+    """Az adott diák aktív gyerek-fiókjának ntfy-témája ("" ha nincs)."""
+    conn = get_db_connection()
+    try:
+        row = conn.execute(
+            "SELECT ntfy_topic FROM felhasznalok WHERE szerep = 'gyerek' AND aktiv = 1"
+            " AND diak_nev = ? AND ntfy_topic IS NOT NULL AND ntfy_topic != ''"
+            " LIMIT 1", (str(diak_nev or "").strip(),)).fetchone()
+        return str(row[0]) if row else ""
+    finally:
+        conn.close()
+
+
+def new_topic() -> str:
+    """Új, véletlen ntfy-téma (a témát a szolgáltatás címe titkosítja)."""
+    return NTFY_TOPIC_PREFIX + secrets.token_hex(8)
+
+
+def validate_topic(topic) -> str:
+    """ntfy-téma ellenőrzése; üres = nincs téma; hibánál ValueError."""
+    t = str(topic or "").strip()
+    if not t:
+        return ""
+    if not NTFY_TOPIC_RE.match(t):
+        raise ValueError(
+            "A téma 3–64 karakter lehet: betű, szám, kötőjel és alsóvonás.")
+    return t
+
+
+def set_topic(uid: int, topic: str, globalis_tema: str | None = None) -> str:
+    """A fiók ntfy-témájának beállítása/törlése (egyedi, nem a globális téma).
+
+    `globalis_tema` nélkül a config.json `NTFY.TOPIC` értékét használja.
+    """
+    if not get_user(uid):
+        raise ValueError("Nincs ilyen fiók.")
+    if globalis_tema is None:
+        cfg = load_config() or {}
+        globalis_tema = str((cfg.get("NTFY") or {}).get("TOPIC") or "")
+    t = validate_topic(topic)
+    if t and t == str(globalis_tema or "").strip():
+        raise ValueError("A rendszer globális témája nem használható egyéni témaként.")
+    if t:
+        conn = get_db_connection()
+        try:
+            sor = conn.execute(
+                "SELECT id, nev FROM felhasznalok WHERE ntfy_topic = ? AND id != ?",
+                (t, int(uid))).fetchone()
+        finally:
+            conn.close()
+        if sor:
+            raise ValueError(f"Ez a téma már egy másik fiókhoz tartozik ({sor['nev']}).")
+    conn = get_db_connection()
+    try:
+        conn.execute(
+            "UPDATE felhasznalok SET ntfy_topic = ?, modositva = ? WHERE id = ?",
+            (t or None, _now(), int(uid)))
+        conn.commit()
+    finally:
+        conn.close()
+    return t
+
+
+def set_ertesites(uid: int, sync: bool | None = None,
+                  digest: bool | None = None) -> None:
+    """A fiók sync/digest értesítési kapcsolóinak mentése (csak a megadottak)."""
+    if not get_user(uid):
+        raise ValueError("Nincs ilyen fiók.")
+    conn = get_db_connection()
+    try:
+        if sync is not None:
+            conn.execute("UPDATE felhasznalok SET ertesites_sync = ?, modositva = ?"
+                         " WHERE id = ?", (1 if sync else 0, _now(), int(uid)))
+        if digest is not None:
+            conn.execute("UPDATE felhasznalok SET ertesites_digest = ?, modositva = ?"
+                         " WHERE id = ?", (1 if digest else 0, _now(), int(uid)))
+        conn.commit()
     finally:
         conn.close()
 
@@ -253,11 +367,12 @@ def update_user(uid: int, *, nev=None, felhasznalonev=None, szerep=None,
         raise ValueError(" ".join(hibak))
     conn = get_db_connection()
     try:
+        uj_tema = jelenlegi.get("ntfy_topic") if uj_szerep == "gyerek" else None
         conn.execute(
             "UPDATE felhasznalok SET nev = ?, felhasznalonev = ?, szerep = ?,"
-            " diak_nev = ?, aktiv = ?, modositva = ? WHERE id = ?",
+            " diak_nev = ?, aktiv = ?, ntfy_topic = ?, modositva = ? WHERE id = ?",
             (uj_nev, uj_fnev, uj_szerep, uj_diak or None, 1 if uj_aktiv else 0,
-             _now(), int(uid)))
+             uj_tema, _now(), int(uid)))
         conn.commit()
     finally:
         conn.close()
