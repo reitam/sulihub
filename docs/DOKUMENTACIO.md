@@ -2,8 +2,8 @@
 
 | | |
 |---|---|
-| **Dokumentum verziója** | 1.36 |
-| **A rendszer verziója** | v2.13.1 |
+| **Dokumentum verziója** | 1.37 |
+| **A rendszer verziója** | v2.14.0 |
 | **Utolsó frissítés** | 2026-12-02 |
 
 ---
@@ -209,6 +209,42 @@ A push/digest címzése a fiók láthatóságát követi (séma **v10**).
   szülő/admin igen. A téma naplóba nem kerül.
 - **Tesztek:** `tests/test_ertesites.py` (séma, téma-validáció/ütközés, láthatóság,
   sync/digest routing, admin hiba-routing, teszt üzenet).
+
+### 2.3.4. Admin beállítások a felületen (#172)
+
+Az admin fejléc-menü **Beállítások** pontja (`/beallitasok`) a napi üzemeltetést
+egy helyre gyűjti, `config.json`-szerkesztés nélkül. Csak admin érheti el, és
+kikapcsolt fiók-módban (mint a Fiókok oldal) 404.
+
+- **Diákok:** a `STUDENTS` lista szerkesztése (felvétel, módosítás, deaktiválás,
+  indokolt esetben törlés). A KRÉTA-jelszó **csak beállítható**, vissza nem
+  olvasható (a lista `password_set` jelzést ad). Átnevezés csak akkor, ha a
+  diákhoz még nem tartozik adat (`esemenyek`, `uzenetek`, …) vagy fiók; adat
+  esetén a felület a deaktiválást ajánlja. A mentés **atomikus config.json írás**:
+  `.bak` (a felületiekből az utolsó 5 marad), `_comment` kulcsok megőrzése, audit
+  sor a `sync.log`-ban.
+- **Szinkron:** `SCHEDULER` (ki/be, intervallum, időablak, elavultság-riasztás),
+  `SCRAPE_MESSAGES`, `SZUNET_AKTIV` és a `SYNC_SZUNET` listaszerkesztője
+  (név, kezdő/záró ISO dátum, napi szinkron + idő; átfedésre figyelmeztet).
+- **Értesítések:** a globális `NTFY` (téma, kiszolgáló, új-adat push, nevek) és a
+  `DIGEST` (ki/be, idő, nevek); teszt push gomb. Ha egy értéket a `.env` rögzít,
+  a mező letiltva jelzi („környezeti változó írja felül”).
+- **Jutalmak:** `ENABLE_REWARDS`, a `REWARDS` összegek és a `KEYWORDS` listák.
+- **Naptár:** `CALENDAR` (időzóna, emlékeztető, eseményhossz).
+- **Rendszer:** read-only verzió, séma, DB-méret, utolsó szinkron, fiók-mód
+  állapot; a `config.json` letöltése (break-glass, a KRÉTA-jelszavakkal) és a
+  `.bak` másolatok visszaállítása (a jelenlegi config előbb szintén mentve).
+  Az `AUTH.FIOKOK` mesterkapcsoló **fájlból** marad (lockout-védelem).
+
+**Elsőbbség:** `env > felületi felülírás (app_meta) > config.json > alapérték`.
+A felületi felülírások egy `app_meta` sorban élnek (`beallitas_overrides`), ezért
+a deploy nem írja felül őket, és „Alapértékre” gombbal törölhetők. A dinamikus
+fogyasztás miatt a `load_config()` minden hívásnál érvényesíti a felülírásokat
+(így az ütemező, a szünetek, a jutalmak és a naptár restart nélkül követi), az
+`NTFY_*` értékeket pedig getterek olvassák (a korábbi importkori rögzítés helyett).
+
+- **Tesztek:** `tests/test_beallitasok.py` (elsőbbség, validáció, diák-írás/`.bak`,
+  visszaállítás, API és szerep-kapu, titok-védelem).
 
 ### 2.4. Mobil használat (telefon)
 
@@ -972,6 +1008,10 @@ futás tanévét.
 A fájl a **data köteten** él (nem a kód mellett), mert üzleti adatokat és belépési
 adatokat tartalmaz. **Nem** kerül a git repóba és a Docker image-be.
 
+Az itteni értékek **alapértékek**: a felületi beállítások (6.3) és a környezeti
+változók felülírhatják őket. Elsőbbség:
+**env > felületi beállítás (app_meta) > `config.json` > beépített alapérték**.
+
 | Mező | Jelentés |
 |---|---|
 | `SCRAPE_MESSAGES` | Üzenetek gyűjtése globálisan |
@@ -1006,6 +1046,25 @@ adatokat tartalmaz. **Nem** kerül a git repóba és a Docker image-be.
 | `KRETA_LOG_MAX_BYTES` / `_BACKUP_COUNT` | `1000000` / `2` | Napló rotáció |
 | `KRETA_SQLITE_WAL` | `0` | WAL mód (a FUSE kötet miatt alapból ki) |
 | `KRETA_SYNC_MIN_RATIO` | `0.5` | Adatvédelmi küszöb a teljes cserés mentésnél (lásd 3.2.2); `0` = kikapcsolva |
+
+### 6.3. Felületi beállítások (`app_meta`)
+
+A 6.1 táblázat skalár beállításai az admin **Beállítások** oldalán is
+módosíthatók (2.3.4). A felületi érték nem a fájlba, hanem a `beallitas_overrides`
+`app_meta` sorba kerül (pl. `{"SCHEDULER.ENABLED": true, "NTFY.TOPIC": "…"}`), és a
+`load_config()` minden hívásnál a `config.json` fölé másolja. Így a deploy nem
+írja felül, és a „Alapértékre” gomb törli a felülírást. Kivétel a **diákok
+listája**: azt a felület atomikusan a `config.json`-ba írja (titkok + `.bak`).
+
+| Beállítás | Felületen | Tárolás |
+|---|---|---|
+| `SCHEDULER`, `SZUNET_AKTIV`, `SYNC_SZUNET`, `SCRAPE_MESSAGES` | Szinkron fül | `app_meta` |
+| `NTFY`, `DIGEST` | Értesítések fül | `app_meta` (a digest saját kulcsa: `digest_settings`) |
+| `ENABLE_REWARDS`, `REWARDS`, `KEYWORDS` | Jutalmak fül | `app_meta` |
+| `CALENDAR` | Naptár fül | `app_meta` |
+| `ORAREND_SZINEK` | Órarend fül „Színek” ablaka | `app_meta` |
+| `STUDENTS` | Diákok fül | **`config.json`** (atomikus, `.bak`, audit) |
+| `AUTH.FIOKOK` | csak állapotjelzés | `config.json` (szándékosan) |
 
 ---
 

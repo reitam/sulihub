@@ -120,6 +120,10 @@ from kreta_settings import (  # noqa: E402
     load_config_strict,
 )
 
+# Admin beállítások (Kaneo #172) — csak az `ensure_data_dir()` után importálható,
+# mert a `kreta_db` importja sémát inicializál.
+import kreta_beallitasok  # noqa: E402
+
 # Fiók-alapú belépés (Kaneo #171) — konfig-kapcsoló: `AUTH.FIOKOK`.
 import kreta_felhasznalok  # noqa: E402
 
@@ -132,7 +136,7 @@ app.config.update(
 )
 
 # Szerep-kapu: admin-only (fiókkezelés) és „nem gyerek” (üzemeltetés) útvonalak.
-ADMIN_UTAK = ("/api/felhasznalok", "/felhasznalok")
+ADMIN_UTAK = ("/api/felhasznalok", "/felhasznalok", "/api/beallitasok", "/beallitasok")
 SZULO_UTAK = ("/api/sync", "/api/logs", "/api/ntfy", "/api/digest")
 
 # Közös nézet-segédek (KRÉ-14 #94) — a blueprintek és a még itt maradó route-ok közösen.
@@ -156,9 +160,10 @@ from views_stats import bp as _stats_bp  # noqa: E402
 from kreta_exports import bp as _exports_bp  # noqa: E402
 import kreta_archive  # noqa: E402
 from views_pages import bp as _pages_bp  # noqa: E402
+from views_beallitasok import bp as _beallitasok_bp  # noqa: E402
 
 for _bp in (_pages_bp, _events_bp, _orarend_bp, _messages_bp, _absences_bp,
-            _stats_bp, _rewards_bp, _exports_bp, _search_bp):
+            _stats_bp, _rewards_bp, _exports_bp, _search_bp, _beallitasok_bp):
     app.register_blueprint(_bp)
 
 
@@ -329,7 +334,7 @@ def ertesitesek_page():
         fiok_tema=(user.get("ntfy_topic") or "").strip(),
         hiba_tema=((user.get("hiba_topic") or "").strip()
                    if user["szerep"] == "admin" else ""),
-        globalis_tema=_ntfy_target()[1] if NTFY_TOPIC else "",
+        globalis_tema=_ntfy_target()[1] if ntfy_topic() else "",
         gyerekek=gyerekek,
         app_version=get_app_version(),
     )
@@ -366,7 +371,7 @@ def api_ertesitesek_tema():
     if tema == "__uj__":
         tema = kreta_felhasznalok.new_topic()
     try:
-        tema = kreta_felhasznalok.set_topic(user["id"], tema, NTFY_TOPIC)
+        tema = kreta_felhasznalok.set_topic(user["id"], tema, ntfy_topic())
     except ValueError as exc:
         return jsonify({"error": str(exc)}), 400
     return jsonify({"status": "ok", "topic": tema})
@@ -386,7 +391,7 @@ def api_ertesitesek_teszt():
     if most - _ertesites_teszt_utolso.get(int(user["id"]), 0) < ERTESITES_TESZT_KORLAT_SEC:
         return jsonify({"error": "Túl gyakori kérés — várj néhány másodpercet."}), 429
     cel = ((user.get("ntfy_topic") or "").strip()
-           if user["szerep"] == "gyerek" else NTFY_TOPIC)
+           if user["szerep"] == "gyerek" else ntfy_topic())
     if not cel:
         return jsonify({"error": "Nincs beállított ntfy-téma."}), 400
     if not send_notification(
@@ -411,7 +416,7 @@ def api_ertesitesek_hiba_tema():
     if tema == "__uj__":
         tema = kreta_felhasznalok.new_topic()
     try:
-        tema = kreta_felhasznalok.set_hiba_topic(user["id"], tema, NTFY_TOPIC)
+        tema = kreta_felhasznalok.set_hiba_topic(user["id"], tema, ntfy_topic())
     except ValueError as exc:
         return jsonify({"error": str(exc)}), 400
     return jsonify({"status": "ok", "topic": tema})
@@ -918,6 +923,45 @@ if _env_topic and _cfg_topic and _env_topic != _cfg_topic:
     print(f"[ntfy] A .env NTFY_TOPIC-ja él ({_env_topic[:10]}…), a config.json "
           f"NTFY.TOPIC-ot ({_cfg_topic[:10]}…) nem használom.")
 
+# Kaneo #172: a fenti importkori értékek a **visszafelé kompatibilitás** miatt
+# maradnak (tesztek, induló napló). A futó kód a dinamikus gettereket használja,
+# így a felületi mentés (app_meta) és az env **restart nélkül** érvényesül.
+_NTFY_IMPORT = {
+    "NTFY_TOPIC": NTFY_TOPIC,
+    "NTFY_URL": NTFY_URL,
+    "NTFY_INCLUDE_NAMES": NTFY_INCLUDE_NAMES,
+    "NTFY_NOTIFY_NEW": NTFY_NOTIFY_NEW,
+}
+
+
+def _ntfy_dinamikus(nev, kulcs, default):
+    """Env > felületi felülírás > config > alapérték; a teszt-felülírást tiszteletben tartja."""
+    aktualis = globals().get(nev)
+    if aktualis != _NTFY_IMPORT.get(nev):
+        # A teszt (vagy régi kód) kézzel írta felül a modul-szintű értéket.
+        return aktualis
+    try:
+        return kreta_beallitasok.get(kulcs, default)
+    except Exception:
+        return default
+
+
+def ntfy_topic():
+    return str(_ntfy_dinamikus("NTFY_TOPIC", "NTFY.TOPIC", "") or "").strip()
+
+
+def ntfy_url():
+    return str(_ntfy_dinamikus("NTFY_URL", "NTFY.URL", "https://ntfy.sh")
+               or "https://ntfy.sh").rstrip("/")
+
+
+def ntfy_include_names():
+    return bool(_ntfy_dinamikus("NTFY_INCLUDE_NAMES", "NTFY.INCLUDE_NAMES", False))
+
+
+def ntfy_notify_new():
+    return bool(_ntfy_dinamikus("NTFY_NOTIFY_NEW", "NTFY.NOTIFY_NEW", True))
+
 
 def _http_post_ntfy(url, data, headers, timeout):
     """A tényleges HTTP hívás — tesztben monkeypatch-elhető."""
@@ -942,12 +986,13 @@ def _ntfy_target(topic=None):
         t = str(topic).strip()
         if t.startswith("http://") or t.startswith("https://"):
             base, _, name = t.rstrip("/").rpartition("/")
-            return (base or NTFY_URL), name
-        return NTFY_URL, t
-    if NTFY_TOPIC.startswith("http://") or NTFY_TOPIC.startswith("https://"):
-        base, _, topic_name = NTFY_TOPIC.rstrip("/").rpartition("/")
-        return (base or NTFY_URL), topic_name
-    return NTFY_URL, NTFY_TOPIC
+            return (base or ntfy_url()), name
+        return ntfy_url(), t
+    alap_tema = ntfy_topic()
+    if alap_tema.startswith("http://") or alap_tema.startswith("https://"):
+        base, _, topic_name = alap_tema.rstrip("/").rpartition("/")
+        return (base or ntfy_url()), topic_name
+    return ntfy_url(), alap_tema
 
 
 _NTFY_PRIORITIES = {"min": 1, "low": 2, "default": 3, "high": 4, "max": 5, "urgent": 5}
@@ -1028,7 +1073,7 @@ def _sync_detail_block(new_events, new_messages, new_hianyzasok, since=None,
     (a gyerek saját üzenetében a saját neve szerepelhet).
     """
     if include_names is None:
-        include_names = NTFY_INCLUDE_NAMES
+        include_names = ntfy_include_names()
     diakok = list(dict.fromkeys(
         list(new_events or {}) + list(new_messages or {}) + list(new_hianyzasok or {})
     ))
@@ -1105,7 +1150,7 @@ def send_notification(title, message, priority=3, tags=None, topic=None):
     csendben nem tesz semmit. A JSON publish API-t használjuk (a fejlécek nem
     bírnak el ékezetet). A priority a JSON API-ban SZÁM (1=min … 5=max).
     """
-    if topic is None and not NTFY_TOPIC:
+    if topic is None and not ntfy_topic():
         return False
 
     url, cel = _ntfy_target(topic)
@@ -1149,14 +1194,15 @@ def _globalis_cimzett(tipus):
     Ha a fiók-mód ki van kapcsolva (vagy még nincs aktív fiók), a régi, nyitott
     viselkedés él: a globális téma minden értesítést megkap.
     """
-    if not NTFY_TOPIC:
+    tema = ntfy_topic()
+    if not tema:
         return ""
     if (not kreta_felhasznalok.fiokok_engedelyezve()
             or not kreta_felhasznalok.has_active_users()):
-        return NTFY_TOPIC
+        return tema
     for user in kreta_felhasznalok.active_accounts():
         if user["szerep"] in ("admin", "szulo") and _ertesites_kapcsolo(user, tipus):
-            return NTFY_TOPIC
+            return tema
     return ""
 
 
@@ -1179,7 +1225,7 @@ def _hiba_cimzett():
     """
     if (not kreta_felhasznalok.fiokok_engedelyezve()
             or not kreta_felhasznalok.has_active_users()):
-        return NTFY_TOPIC
+        return ntfy_topic()
     for user in kreta_felhasznalok.active_accounts("admin"):
         tema = str(user.get("hiba_topic") or "").strip()
         if tema:
@@ -1212,7 +1258,7 @@ def notify_sync_result(status, failed_students, trigger, duration_min, ok_count=
     if status == "done_with_errors":
         if not hiba_tema:
             return False
-        if failed_students and NTFY_INCLUDE_NAMES:
+        if failed_students and ntfy_include_names():
             detail = f"Nem frissült: {failed_txt}"
         elif failed_students:
             detail = f"{len(failed_students)} diák nem frissült (részletek a Rendszernaplóban)"
@@ -1252,7 +1298,7 @@ def notify_sync_result(status, failed_students, trigger, duration_min, ok_count=
 
     if status == "done":
         # Sikeres, de nincs új információ -> nincs push (Kaneo #128).
-        if not has_new or not NTFY_NOTIFY_NEW:
+        if not has_new or not ntfy_notify_new():
             return False
 
         kuldve = False
@@ -1410,7 +1456,7 @@ def _update_sync_health(status, failed_students, logs_text="", sources=None):
     data["last_status"] = status
 
     alert = None
-    if NTFY_TOPIC:
+    if ntfy_topic():
         if token_hiba and _health_throttled(data, "last_token_alert_at"):
             alert = (
                 "KRÉTA: újra be kell jelentkezni",
@@ -1442,7 +1488,7 @@ def _update_sync_health(status, failed_students, logs_text="", sources=None):
 def _maybe_notify_stale(cfg):
     """Ha túl régi az utolsó futás, egyszer riasztunk (legfeljebb 6 óránként)."""
     stale_hours = cfg.get("stale_alert_hours", 12)
-    if not stale_hours or stale_hours <= 0 or not NTFY_TOPIC:
+    if not stale_hours or stale_hours <= 0 or not ntfy_topic():
         return False
     state = scheduler_state()
     last = _parse_scheduler_dt(state.get("last_run_started"))
@@ -1504,7 +1550,7 @@ def _maybe_send_digests(now=None):
     settings = digest_settings()
     if not settings.get("enabled"):
         return 0
-    if not NTFY_TOPIC and not kreta_felhasznalok.has_active_users():
+    if not ntfy_topic() and not kreta_felhasznalok.has_active_users():
         return 0
     if sync_state.get("running") or not os.path.exists(DB_FILE):
         return 0
@@ -1550,7 +1596,7 @@ def _maybe_send_digests(now=None):
         # csak a saját témájára kapja a saját összefoglalóját.
         cimek = []
         if _globalis_cimzett("digest"):
-            cimek.append(NTFY_TOPIC)
+            cimek.append(ntfy_topic())
         sajat = _gyerek_cimzett(diak, "digest")
         if sajat and sajat not in cimek:
             cimek.append(sajat)
@@ -2146,11 +2192,11 @@ def api_ntfy_test():
     Válasz: `configured` (van-e topic), `url`, `topic` és a küldés eredménye.
     Ha nincs topic, 400 — így rögtön látszik, hogy a config/env hiányos.
     """
-    if not NTFY_TOPIC:
+    if not ntfy_topic():
         return jsonify({
             "ok": False, "configured": False,
-            "message": "Nincs ntfy topic beállítva: config.json → NTFY.TOPIC "
-                       "vagy NTFY_TOPIC környezeti változó.",
+            "message": "Nincs ntfy topic beállítva: Beállítások → Értesítések, "
+                       "config.json → NTFY.TOPIC vagy NTFY_TOPIC környezeti változó.",
         }), 400
     url, topic = _ntfy_target()
     payload = json.dumps({
@@ -2179,7 +2225,7 @@ def api_digest_settings():
         return jsonify({
             "status": "ok",
             "settings": digest_settings(),
-            "ntfy_configured": bool(NTFY_TOPIC),
+            "ntfy_configured": bool(ntfy_topic()),
             "last_auto": digest_last_auto(),
         })
 
@@ -2199,10 +2245,11 @@ def api_digest_run():
     Tesztelési/kérési célra; a napi jelölőt és a `digest_last_at`-et nem
     módosítja, tehát az automatikus digest időpontja/tartalma változatlan marad.
     """
-    if not NTFY_TOPIC:
+    if not ntfy_topic():
         return jsonify({
             "status": "error",
-            "message": "Nincs ntfy topic beállítva (config.json → NTFY.TOPIC vagy NTFY_TOPIC).",
+            "message": "Nincs ntfy topic beállítva (Beállítások → Értesítések, "
+                       "config.json → NTFY.TOPIC vagy NTFY_TOPIC).",
         }), 400
     data = request.get_json(silent=True) or {}
     diak = str(data.get("diak") or "").strip()

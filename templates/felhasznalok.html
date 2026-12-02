@@ -40,6 +40,9 @@
             <div class="fw-semibold">{{ felhasznalo.nev }}</div>
             <div class="text-muted">{{ szerepek.get(felhasznalo.szerep, felhasznalo.szerep) }}</div>
         </div>
+        <a href="{{ url_for('beallitasok.beallitasok_page') }}" class="btn btn-sm btn-outline-secondary">
+            <i class="fa-solid fa-sliders me-1"></i>Beállítások
+        </a>
         <a href="{{ url_for('jelszo') }}" class="btn btn-sm btn-outline-secondary">
             <i class="fa-solid fa-key me-1"></i>Saját jelszó
         </a>

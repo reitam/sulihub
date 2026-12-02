@@ -11,6 +11,9 @@ import os
 import re
 
 from kreta_db import get_meta
+from kreta_overrides import (  # noqa: F401 — a régi hívásoknak újra-exportáljuk
+    OVERRIDES_META, apply_overrides, get_overrides, invalidate_overrides,
+)
 from kreta_paths import CONFIG_FILE, VERSION_FILE
 
 
@@ -30,11 +33,15 @@ def load_config():
         # különben egy BOM-os config.json-tól nem indulna el az alkalmazás.
         try:
             with open(CONFIG_FILE, "r", encoding="utf-8-sig") as f:
-                return json.load(f)
+                data = json.load(f)
         except ValueError as e:
             print(f"[Konfiguráció hiba] A {CONFIG_FILE} nem érvényes JSON: {e}")
             return {}
-    return {}
+    else:
+        return {}
+    # A felületi beállítások (app_meta) felülírják a config.json alapértékeit
+    # (Kaneo #172). A config.json ettől még emberi szemmel is olvasható marad.
+    return apply_overrides(data)
 
 
 class ConfigError(RuntimeError):
@@ -58,7 +65,7 @@ def load_config_strict():
         raise ConfigError(f"a konfiguráció nem olvasható: {exc}") from exc
     if not isinstance(data, dict):
         raise ConfigError("a konfiguráció gyökere JSON-objektum kell legyen")
-    return data
+    return apply_overrides(data)
 
 
 # ── Órarend-színek (Kaneo #56) ────────────────────────────────────────────

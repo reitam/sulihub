@@ -85,6 +85,15 @@ else:
         log(f"HIBA: A {CONFIG_FILE} nem érvényes JSON: {e}")
         exit(1)
 
+    # Kaneo #172: a felületi beállítások (app_meta) felülírják a config.json
+    # alapértékeit (pl. SCRAPE_MESSAGES) — így a szinkron a következő futástól
+    # az admin által mentett értéket használja, restart nélkül.
+    try:
+        from kreta_overrides import apply_overrides
+        config = apply_overrides(config)
+    except Exception as exc:  # noqa: BLE001 — a hiányzó DB ne állítsa meg a szinkront
+        log(f"FIGYELEM: a felületi beállítások nem olvashatók ({exc}) — config-értékek élnek.")
+
 STUDENTS = config.get("STUDENTS", [])
 GLOBAL_SCRAPE_MESSAGES = config.get("SCRAPE_MESSAGES", True)
 

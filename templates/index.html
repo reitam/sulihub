@@ -1196,6 +1196,11 @@
                     <li><h6 class="dropdown-header">{{ felhasznalo.nev }} · {{ felhasznalo_szerep }}</h6></li>
                     {% if felhasznalo.szerep == 'admin' %}
                     <li>
+                        <a class="dropdown-item" href="{{ url_for('beallitasok.beallitasok_page') }}">
+                            <i class="fa-solid fa-sliders me-2 text-secondary"></i>Beállítások
+                        </a>
+                    </li>
+                    <li>
                         <a class="dropdown-item" href="{{ url_for('felhasznalok_page') }}">
                             <i class="fa-solid fa-users-gear me-2 text-secondary"></i>Fiókok kezelése
                         </a>

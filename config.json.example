@@ -1,5 +1,7 @@
 {
+  "_comment_feluliras": "Kaneo #172: a napi beállítások az admin felületen (Beállítások) is szerkeszthetők. A felületi érték az app_meta-ban él (beallitas_overrides), és felülírja az itteni alapértékeket; a környezeti változó (pl. NTFY_TOPIC) mindig erősebb. Elsőbbség: env > felület > config.json > alapérték. A diákok (STUDENTS) kivétel: azokat a felület atomikusan IDE írja (.bak + audit).",
   "HEADLESS": true,
+  "_comment_headless": "Elavult (Kaneo #64 óta API-only a szinkron); még elfogadott, de nem kell beállítani, és a felületen nem szerkeszthető.",
   "SCRAPE_MESSAGES": true,
   "AUTH": {
     "_comment_fiokok": "Fiok-alapu belepes (Kaneo #171). true eseten a /belepes oldalon kell belepni; a fiokokat az admin a Fiokok oldalon kezeli (szerepek: admin = minden + fiokkezeles, szulo = minden gyerek, gyerek = csak a sajat adatai). Alapbol false: ilyenkor a #169 profilvalaszto marad, belepes nincs. A kapcsolo a config.json-bol allithato (ujrainditas nelkul).",

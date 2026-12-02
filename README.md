@@ -28,7 +28,7 @@ a saját szerveren maradnak.
 > [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md). A saját kód **MIT licenc**
 > alatt áll: [`LICENSE`](LICENSE).
 
-**Legutóbbi kiadás:** `v2.13.1` (2026-12-02) | [Kiadások](https://github.com/reitam/sulihub/releases)
+**Legutóbbi kiadás:** `v2.14.0` (2026-12-02) | [Kiadások](https://github.com/reitam/sulihub/releases)
 
 ---
 
@@ -213,6 +213,31 @@ A fejléc fiók-menüjének **Értesítések** pontja (`/ertesitesek`) mindenkin
 - A téma neve **titok**: hosszú, véletlen; az ntfy appban erre a névre kell
   feliratkozni. A „Teszt üzenet” gombbal ellenőrizhető.
 
+### ⚙️ Admin beállítások a felületen
+
+Az admin fiók fejléc-menüjének **Beállítások** pontja (`/beallitasok`) egy helyre
+gyűjti a napi üzemeltetést — a `config.json` szerkesztése nélkül:
+
+- **Diákok:** KRÉTA-fiók felvétele, szerkesztése, deaktiválása; a jelszó csak
+  beállítható, soha nem olvasható vissza. Átnevezés csak adat nélküli diáknál
+  lehetséges; adat/fiók esetén a törlés helyett deaktiválás.
+- **Szinkron:** ütemezés (intervallum, időablak, elavultság-riasztás),
+  üzenet-szinkron kapcsoló és a tanítási szünetek listaszerkesztője.
+- **Értesítések:** globális ntfy-téma/kiszolgáló, az esti összefoglaló és
+  teszt push; ha a `.env` felülír egy értéket, a mező jelzi.
+- **Jutalmak:** összegek és kategóriánkénti kulcsszavak.
+- **Naptár:** időzóna, emlékeztető és eseményhossz.
+- **Rendszer:** verzió, séma, DB-méret, utolsó szinkron, a `config.json`
+  letöltése (break-glass, a KRÉTA-jelszavakkal) és a `.bak` másolatok
+  visszaállítása (az automatikusokból az utolsó 5 marad meg).
+
+Elsőbbség: **környezeti változó > felületi beállítás > `config.json` > alapérték**.
+A felületi értékek az `app_meta`-ban élnek, ezért a deploy nem írja felül őket; a
+diákokat a felület atomikusan a `config.json`-ba írja (`.bak` + audit a
+`sync.log`-ban). Az `AUTH.FIOKOK` mesterkapcsoló szándékosan fájlból marad
+(lockout-védelem), a felület csak jelzi. Az oldal a Fiókokhoz hasonlóan csak
+adminnak, és csak bekapcsolt fiók-módban érhető el.
+
 ### 📊 Iskolai események
 - DataTables táblázat: szűrés gyermek, típus, tantárgy, aktív/lejárt, dátumtartomány szerint;
  gyorsszűrők (mai, tárgyhavi, előző havi, aktív), szabad szöveges keresés. A **szűrőpanel
@@ -380,6 +405,11 @@ Nyomd meg az **„Adatok frissítése a KRÉTA-ból"** gombot az első szinkronh
 
 A fájl **üzleti és belépési adatokat** tartalmaz, ezért **nincs a repóban** és nem
 kerül a Docker image-be (`.gitignore` / `.dockerignore`).
+
+Az itteni értékek **alapértékek**: az admin a felületen (Beállítások) felülírhatja
+őket, a környezeti változó pedig mindig erősebb. Elsőbbség:
+**env > felületi beállítás > `config.json` > beépített alapérték**. A `HEADLESS`
+és a `SYNC_MODE` elavult (a szinkron API-only); elfogadott, de nem szükséges.
 
 ```json
 {

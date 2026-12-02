@@ -92,6 +92,15 @@ EXPECTED_RULES = [
     ("/api/ertesitesek/teszt", ["POST"]),
     ("/api/ertesitesek/hiba-tema", ["PUT"]),
     ("/api/ertesitesek/hiba-teszt", ["POST"]),
+    # Admin beállítások (Kaneo #172)
+    ("/beallitasok", ["GET"]),
+    ("/api/beallitasok", ["GET"]),
+    ("/api/beallitasok", ["PUT"]),
+    ("/api/beallitasok/diakok", ["POST"]),
+    ("/api/beallitasok/diakok/<nev>", ["DELETE"]),
+    ("/api/beallitasok/diakok/<nev>", ["PUT"]),
+    ("/api/beallitasok/config", ["GET"]),
+    ("/api/beallitasok/backup/<nev>/visszaallitas", ["POST"]),
 ]
 
 _hibak = []
