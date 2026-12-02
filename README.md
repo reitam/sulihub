@@ -28,7 +28,7 @@ a saját szerveren maradnak.
 > [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md). A saját kód **MIT licenc**
 > alatt áll: [`LICENSE`](LICENSE).
 
-**Legutóbbi kiadás:** `v2.11.0` (2026-12-02) | [Kiadások](https://github.com/reitam/sulihub/releases)
+**Legutóbbi kiadás:** `v2.11.1` (2026-12-02) | [Kiadások](https://github.com/reitam/sulihub/releases)
 
 ---
 
@@ -171,6 +171,11 @@ a saját szerveren maradnak.
 
 Alapból **nincs belépés** — a profilválasztó működik. Ha a `config.json`-ban
 `AUTH.FIOKOK: true` (újraindítás nélkül érvényes), a felület **fiókhoz kötött**:
+
+- **Fiók vagy profil — nem egyszerre:** fiók-módban a #169-es profilválasztó
+  (fejléc-avatar és a „Ki használja?” modál) **nem jelenik meg**; az identitást a
+  belépett fiók adja. A fülönkénti gyermek-szűrők megmaradnak (gyereknél a saját
+  gyerekre zárolva). Kikapcsolt fiók-módban a profilválasztó a régi módon működik.
 
 - **Szerepek:** **admin** (minden gyerek + fiókkezelés), **szülő** (minden gyerek
  adata, fiókkezelés nélkül), **gyerek** (csak a saját adatai — ezt a **szerver**

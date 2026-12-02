@@ -2,8 +2,8 @@
 
 | | |
 |---|---|
-| **Dokumentum verziója** | 1.32 |
-| **A rendszer verziója** | v2.11.0 |
+| **Dokumentum verziója** | 1.33 |
+| **A rendszer verziója** | v2.11.1 |
 | **Utolsó frissítés** | 2026-12-02 |
 
 ---
@@ -143,6 +143,11 @@ belépést (a config minden kérésnél újraolvasódik → **újraindítás né
 - **Szerepek:** `admin` (minden gyerek + fiókkezelés), `szulo` (minden gyerek, nincs
   fiókkezelés), `gyerek` (csak a saját `diak_nev`-e). Egy diához legfeljebb egy aktív
   gyerek-fiók; az utolsó aktív admin nem deaktiválható/le nem fokozható.
+- **Fiók vagy profil (nem egyszerre, #173):** `FIOKOK: true` esetén a #169-es
+  profilválasztó fejléc-avatar és a „Ki használja?” modál nem jelenik meg, a
+  `profil.js` sem töltődik be — az identitást a fiók adja. `false` esetén a
+  profilválasztó a régi módon működik. A fülönkénti gyermek-szűrők fiók-módban is
+  megvannak (gyereknél a saját gyerekre zárolva).
 - **Session:** Flask aláírt süti (`HttpOnly`, `SameSite=Lax`, 30 nap rolling), a
   `SECRET_KEY` a data köteten (`secret_key`). A session a jelszó-hash ujjlenyomatát
   is tárolja: **jelszóváltáskor a többi munkamenet kijelentkezik**.

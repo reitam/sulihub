@@ -85,6 +85,7 @@ ok(res.status_code == 302 and res.headers.get("Location", "").rstrip("/") == "",
 html = client.get("/").get_data(as_text=True)
 ok("profilKapcsolo" in html or "profilModal" in html,
    "a #169 profilválasztó megmarad (2+ aktív diák)")
+ok("/static/js/profil.js" in html, "a profil.js betölt (nyitott mód)")
 
 print("\n2) Kapcsoló BE: session nélkül nincs adat")
 config_be(True)
@@ -109,6 +110,11 @@ ok(res.status_code == 404, "a bootstrap csak egyszer fut (másodszor 404)")
 
 print("\n4) Admin: fiókok kezelése")
 ok(client.get("/").status_code == 200, "belépve a főoldal 200")
+html_admin = client.get("/").get_data(as_text=True)
+ok("felhasznaloMenuBtn" in html_admin, "fiók-módban a fiók-menü látszik")
+ok("profilKapcsolo" not in html_admin and "profilModal" not in html_admin,
+   "fiók-módban nincs profilválasztó/modál (#173)")
+ok("/static/js/profil.js" not in html_admin, "fiók-módban a profil.js sem töltődik (#173)")
 ok(client.get("/felhasznalok").status_code == 200, "a fiókkezelő oldal adminnak 200")
 ok(fh.count_active_admins() == 1, "1 aktív admin")
 uid_gyerek = fh.create_user("bogi", "Boglárka", "gyerek", "jelszo123", "Masodik Gyerek")

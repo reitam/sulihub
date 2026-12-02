@@ -128,6 +128,9 @@
         /* 1200–1260 px között nem fér el a név az egysoros fejlécben. */
         @media (max-width: 1259.98px) and (min-width: 1200px) {
             .app-profile-nev { display: none; }
+            /* CI/Ubuntu fontmetrikán 12 px-cel szélesebb a fejléc: a szinkron-sáv
+               kicsit keskenyebb, hogy ne csorduljon túl (Kaneo #173). */
+            .app-scheduler { max-width: 280px; min-width: 140px; }
         }
         /* Tableten a fejléc két sorba tördel, hogy a profilgomb mellett se csorduljon túl. */
         @media (min-width: 768px) and (max-width: 1199.98px) {
@@ -1078,7 +1081,7 @@
             <span class="app-version" title="Telepített verzió">{{ app_version }}</span>
         </a>
 
-        {% if profilok|length > 1 %}
+        {% if not fiokok_aktiv and profilok|length > 1 %}
         <div class="app-profile dropdown" id="profilKapcsolo">
             <button class="btn app-profile-btn dropdown-toggle" type="button" id="profilKapcsoloBtn"
                     data-bs-toggle="dropdown" aria-expanded="false"
@@ -2584,7 +2587,7 @@
         </div>
     </div>
 
-{% if profilok|length > 1 %}
+{% if not fiokok_aktiv and profilok|length > 1 %}
     <!-- PROFILVÁLASZTÓ (Kaneo #169): első látogatás + fejléc-avatar -->
     <div class="modal fade" id="profilModal" tabindex="-1" aria-labelledby="profilModalTitle"
          aria-hidden="true" data-bs-backdrop="static" data-bs-keyboard="false">
@@ -2639,7 +2642,9 @@
 <script src="{{ url_for('static', filename='vendor/datatables-responsive/2.5.0/responsive.bootstrap5.min.js') }}"></script>
 
 <script src="{{ url_for('static', filename='js/core.js') }}?v={{ app_version }}"></script>
+{% if not fiokok_aktiv and profilok|length > 1 %}
 <script src="{{ url_for('static', filename='js/profil.js') }}?v={{ app_version }}"></script>
+{% endif %}
 <script src="{{ url_for('static', filename='js/app-main.js') }}?v={{ app_version }}"></script>
 
 </body>
