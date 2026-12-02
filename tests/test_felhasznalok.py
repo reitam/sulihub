@@ -112,6 +112,8 @@ print("\n4) Admin: fiókok kezelése")
 ok(client.get("/").status_code == 200, "belépve a főoldal 200")
 html_admin = client.get("/").get_data(as_text=True)
 ok("felhasznaloMenuBtn" in html_admin, "fiók-módban a fiók-menü látszik")
+ok("app-user-nev" in html_admin and "app-user-szerep" in html_admin,
+   "a fejlécben a teljes név és a szerep is megjelenik (#176)")
 ok("profilKapcsolo" not in html_admin and "profilModal" not in html_admin,
    "fiók-módban nincs profilválasztó/modál (#173)")
 ok("/static/js/profil.js" not in html_admin, "fiók-módban a profil.js sem töltődik (#173)")

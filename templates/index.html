@@ -80,6 +80,28 @@
         /* Bejelentkezett fiók monogramja (Kaneo #171) */
         .app-user-avatar { background: #e8f0fb; color: #1d4ed8; }
         [data-bs-theme="dark"] .app-user-avatar { background: #1e3a8a; color: #dbeafe; }
+        /* Teljes név + szerep a fejléc jobb oldalán (Kaneo #176) */
+        .app-user-text {
+            display: flex; flex-direction: column; align-items: flex-start;
+            min-width: 0; max-width: 14rem; line-height: 1.08;
+        }
+        .app-user-nev {
+            max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+            font-size: .85rem; font-weight: 600; color: #334155;
+        }
+        .app-user-szerep {
+            max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+            font-size: .68rem; color: #6c757d;
+        }
+        [data-bs-theme="dark"] .app-user-nev { color: #e2e8f0; }
+        [data-bs-theme="dark"] .app-user-szerep { color: #adb5bd; }
+        @media (max-width: 1399.98px) {
+            .app-user-text { max-width: 9rem; }
+            .app-user-szerep { display: none; }
+        }
+        @media (max-width: 1199.98px) { .app-user-text { max-width: 8rem; } }
+        /* Mobilon marad az avatar + nyíl, hogy a fejléc ne törjön. */
+        @media (max-width: 767.98px) { .app-user-text { display: none; } }
         /* Mobilon csak avatar + nyíl marad (#169). */
         @media (max-width: 767.98px) {
             .app-profile-nev { display: none; }
@@ -128,9 +150,12 @@
         /* 1200–1260 px között nem fér el a név az egysoros fejlécben. */
         @media (max-width: 1259.98px) and (min-width: 1200px) {
             .app-profile-nev { display: none; }
+            .app-user-text { max-width: 6.5rem; }
+            /* A verzió-badge itt már nem fér el a teljes nevű fiókmenü mellett. */
+            .app-version { display: none; }
             /* CI/Ubuntu fontmetrikán 12 px-cel szélesebb a fejléc: a szinkron-sáv
-               kicsit keskenyebb, hogy ne csorduljon túl (Kaneo #173). */
-            .app-scheduler { max-width: 280px; min-width: 140px; }
+               kicsit keskenyebb, hogy ne csorduljon túl (Kaneo #173/#176). */
+            .app-scheduler { max-width: 220px; min-width: 120px; }
         }
         /* Tableten a fejléc két sorba tördel, hogy a profilgomb mellett se csorduljon túl. */
         @media (min-width: 768px) and (max-width: 1199.98px) {
@@ -1094,46 +1119,6 @@
         </div>
         {% endif %}
 
-        {% if felhasznalo %}
-        <!-- Bejelentkezett fiók (Kaneo #171): név/szerep, fiókkezelés (admin), kilépés -->
-        <div class="app-profile dropdown" id="felhasznaloKapcsolo">
-            <button class="btn app-profile-btn dropdown-toggle" type="button" id="felhasznaloMenuBtn"
-                    data-bs-toggle="dropdown" aria-expanded="false"
-                    title="{{ felhasznalo.nev }} – {{ felhasznalo_szerep }}"
-                    aria-label="Fiók: {{ felhasznalo.nev }}">
-                <span class="avatar app-user-avatar" aria-hidden="true">{{ felhasznalo_kezdo }}</span>
-            </button>
-            <ul class="dropdown-menu dropdown-menu-end profil-menu" aria-labelledby="felhasznaloMenuBtn">
-                <li><h6 class="dropdown-header">{{ felhasznalo.nev }} · {{ felhasznalo_szerep }}</h6></li>
-                {% if felhasznalo.szerep == 'admin' %}
-                <li>
-                    <a class="dropdown-item" href="{{ url_for('felhasznalok_page') }}">
-                        <i class="fa-solid fa-users-gear me-2 text-secondary"></i>Fiókok kezelése
-                    </a>
-                </li>
-                {% endif %}
-                <li>
-                    <a class="dropdown-item" href="{{ url_for('ertesitesek_page') }}">
-                        <i class="fa-solid fa-bell me-2 text-secondary"></i>Értesítések
-                    </a>
-                </li>
-                <li>
-                    <a class="dropdown-item" href="{{ url_for('jelszo') }}">
-                        <i class="fa-solid fa-key me-2 text-secondary"></i>Jelszóváltás
-                    </a>
-                </li>
-                <li><hr class="dropdown-divider"></li>
-                <li>
-                    <form method="post" action="{{ url_for('kilepes') }}" class="m-0">
-                        <button class="dropdown-item" type="submit">
-                            <i class="fa-solid fa-right-from-bracket me-2 text-secondary"></i>Kijelentkezés
-                        </button>
-                    </form>
-                </li>
-            </ul>
-        </div>
-        {% endif %}
-
         <div class="app-right">
             <div class="app-control-group app-left">
                 <label for="tanevValaszto" class="app-control-label">
@@ -1192,6 +1177,50 @@
             <button id="btnSync" class="btn btn-success app-sync-btn text-nowrap">
                 <i class="fa-solid fa-rotate me-1"></i>Frissítés
             </button>
+            {% endif %}
+
+            {% if felhasznalo %}
+            <!-- Bejelentkezett fiók (Kaneo #171/#176): jobb oldalon, teljes névvel -->
+            <div class="app-profile dropdown app-user-menu" id="felhasznaloKapcsolo">
+                <button class="btn app-profile-btn dropdown-toggle" type="button" id="felhasznaloMenuBtn"
+                        data-bs-toggle="dropdown" aria-expanded="false"
+                        title="{{ felhasznalo.nev }} – {{ felhasznalo_szerep }}"
+                        aria-label="Fiók: {{ felhasznalo.nev }}">
+                    <span class="avatar app-user-avatar" aria-hidden="true">{{ felhasznalo_kezdo }}</span>
+                    <span class="app-user-text">
+                        <span class="app-user-nev">{{ felhasznalo.nev }}</span>
+                        <span class="app-user-szerep">{{ felhasznalo_szerep }}</span>
+                    </span>
+                </button>
+                <ul class="dropdown-menu dropdown-menu-end profil-menu" aria-labelledby="felhasznaloMenuBtn">
+                    <li><h6 class="dropdown-header">{{ felhasznalo.nev }} · {{ felhasznalo_szerep }}</h6></li>
+                    {% if felhasznalo.szerep == 'admin' %}
+                    <li>
+                        <a class="dropdown-item" href="{{ url_for('felhasznalok_page') }}">
+                            <i class="fa-solid fa-users-gear me-2 text-secondary"></i>Fiókok kezelése
+                        </a>
+                    </li>
+                    {% endif %}
+                    <li>
+                        <a class="dropdown-item" href="{{ url_for('ertesitesek_page') }}">
+                            <i class="fa-solid fa-bell me-2 text-secondary"></i>Értesítések
+                        </a>
+                    </li>
+                    <li>
+                        <a class="dropdown-item" href="{{ url_for('jelszo') }}">
+                            <i class="fa-solid fa-key me-2 text-secondary"></i>Jelszóváltás
+                        </a>
+                    </li>
+                    <li><hr class="dropdown-divider"></li>
+                    <li>
+                        <form method="post" action="{{ url_for('kilepes') }}" class="m-0">
+                            <button class="dropdown-item" type="submit">
+                                <i class="fa-solid fa-right-from-bracket me-2 text-secondary"></i>Kijelentkezés
+                            </button>
+                        </form>
+                    </li>
+                </ul>
+            </div>
             {% endif %}
         </div>
     </div>
