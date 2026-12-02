@@ -90,6 +90,8 @@ EXPECTED_RULES = [
     ("/api/ertesitesek", ["PUT"]),
     ("/api/ertesitesek/tema", ["PUT"]),
     ("/api/ertesitesek/teszt", ["POST"]),
+    ("/api/ertesitesek/hiba-tema", ["PUT"]),
+    ("/api/ertesitesek/hiba-teszt", ["POST"]),
 ]
 
 _hibak = []

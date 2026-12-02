@@ -112,6 +112,40 @@
     <p class="text-muted small mb-2">Nincs beállítva globális téma.</p>
     {% endif %}
 
+    {% if felhasznalo.szerep == 'admin' %}
+    <h6 class="fw-semibold mb-2 mt-3">Hibariasztások (csak admin)</h6>
+    <p class="text-muted small mb-2">
+        A szinkronhiba/token-lejárat riasztások ide mennek — a szülő nem kapja meg őket.
+    </p>
+    {% if not hiba_tema %}
+    <div class="alert alert-warning py-2 px-3 small">
+        Nincs beállítva hibariasztás-téma: hiba esetén most nem megy push.
+    </div>
+    {% endif %}
+    <div class="input-group mb-2">
+        <input class="form-control" id="hibaTema" value="{{ hiba_tema }}"
+               placeholder="pl. sulihub-hiba-tema" autocomplete="off" spellcheck="false">
+        <button class="btn btn-outline-secondary" type="button" id="ujHibaTema" title="Új véletlen téma">
+            <i class="fa-solid fa-rotate"></i>
+        </button>
+        <button class="btn btn-outline-secondary" type="button" id="masolHibaTema" title="Másolás">
+            <i class="fa-solid fa-copy"></i>
+        </button>
+    </div>
+    <div class="d-flex gap-2 mb-2">
+        <button class="btn btn-primary btn-sm" type="button" id="mentHibaTema">
+            <i class="fa-solid fa-floppy-disk me-1"></i>Téma mentése
+        </button>
+        <button class="btn btn-outline-secondary btn-sm" type="button" id="hibaTesztGomb">
+            <i class="fa-solid fa-paper-plane me-1"></i>Hiba-teszt
+        </button>
+    </div>
+    {% else %}
+    <p class="text-muted small mt-3 mb-0">
+        A hibariasztásokat az admin kapja; a szülői téma csak a digest/sync üzeneteket kapja.
+    </p>
+    {% endif %}
+
     <h6 class="fw-semibold mb-2 mt-3">Gyerekek témái</h6>
     {% if gyerekek %}
     <div class="table-responsive">
@@ -237,6 +271,51 @@
                 uzenet('Teszt üzenet elküldve — nézd meg az ntfy appot.', 'success');
             } catch (e) {
                 uzenet('Hiba: ' + e.message, 'danger');
+            }
+        });
+    }
+
+    if ($('mentHibaTema')) {
+        $('mentHibaTema').addEventListener('click', async function () {
+            try {
+                const adat = await api('PUT', '/api/ertesitesek/hiba-tema',
+                    {topic: $('hibaTema').value.trim()});
+                $('hibaTema').value = adat.topic || '';
+                uzenet(adat.topic ? 'A hibariasztás-téma mentve.'
+                                  : 'A hibariasztás-téma törölve — hiba esetén nem megy push.',
+                       'success');
+            } catch (e) {
+                uzenet('Hiba: ' + e.message, 'danger');
+            }
+        });
+        $('ujHibaTema').addEventListener('click', async function () {
+            try {
+                const adat = await api('PUT', '/api/ertesitesek/hiba-tema', {topic: '__uj__'});
+                $('hibaTema').value = adat.topic || '';
+                uzenet('Új hibariasztás-téma kész.', 'success');
+            } catch (e) {
+                uzenet('Hiba: ' + e.message, 'danger');
+            }
+        });
+        $('hibaTesztGomb').addEventListener('click', async function () {
+            try {
+                await api('POST', '/api/ertesitesek/hiba-teszt');
+                uzenet('Hiba-teszt elküldve — nézd meg az ntfy appot.', 'success');
+            } catch (e) {
+                uzenet('Hiba: ' + e.message, 'danger');
+            }
+        });
+    }
+
+    if ($('masolHibaTema')) {
+        $('masolHibaTema').addEventListener('click', async function () {
+            const szoveg = ($('hibaTema').value || '').trim();
+            if (!szoveg) return uzenet('Nincs téma a vágólapra.', 'warning');
+            try {
+                await navigator.clipboard.writeText(szoveg);
+                uzenet('A téma a vágólapon.', 'success');
+            } catch (e) {
+                uzenet('A másolás nem sikerült: ' + e.message, 'warning');
             }
         });
     }

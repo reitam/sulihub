@@ -56,13 +56,13 @@ def belep(felhasznalonev, jelszo):
     return c
 
 
-print("0) Séma v9 és az új oszlopok")
+print("0) Séma v10 és az új oszlopok")
 conn = sqlite3.connect(kreta.DB_FILE)
 verzio = conn.execute("SELECT value FROM app_meta WHERE key='schema_version'").fetchone()
 oszlopok = {r[1] for r in conn.execute("PRAGMA table_info(felhasznalok)")}
 conn.close()
-ok(verzio and int(verzio[0]) >= 9, f"séma >= v9 ({verzio[0] if verzio else '-'})")
-ok({"ntfy_topic", "ertesites_sync", "ertesites_digest"} <= oszlopok,
+ok(verzio and int(verzio[0]) >= 10, f"séma >= v10 ({verzio[0] if verzio else '-'})")
+ok({"ntfy_topic", "hiba_topic", "ertesites_sync", "ertesites_digest"} <= oszlopok,
    f"értesítés-oszlopok megvannak ({sorted(oszlopok)})")
 
 print("\n1) Fiókok és témák")
@@ -94,6 +94,21 @@ try:
 except ValueError:
     ok(True, "a globális téma nem használható egyéniként")
 
+apa = fh.get_by_username("apa")
+hiba_tema = fh.set_hiba_topic(apa["id"], "sulihub-admin-hiba")
+ok(hiba_tema == "sulihub-admin-hiba", "az admin hibariasztás-témát állíthat be")
+for nev, cim in (("anya", "szülő"), ("gy1", "gyerek")):
+    try:
+        fh.set_hiba_topic(fh.get_by_username(nev)["id"], "sulihub-hiba-x")
+        ok(False, f"a {cim} nem állíthat hibariasztás-témát")
+    except ValueError:
+        ok(True, f"a {cim} nem állíthat hibariasztás-témát")
+try:
+    fh.set_topic(gy1["id"], hiba_tema)
+    ok(False, "az admin hiba-témája nem használható gyerek-témaként")
+except ValueError:
+    ok(True, "az admin hiba-témája nem használható gyerek-témaként")
+
 print("\n2) Oldal és jogosultságok")
 c1 = belep("gy1", "titok1234")
 html = c1.get("/ertesitesek").get_data(as_text=True)
@@ -106,6 +121,10 @@ ok("globalis-teszt" in html, "a szülő látja a globális témát")
 c_apa = belep("apa", "titok1234")
 html = c_apa.get("/ertesitesek").get_data(as_text=True)
 ok(tema1 in html and tema2 in html, "az admin látja a gyerekek témáit")
+ok("hibaTema" in html and hiba_tema in html,
+   "az admin látja a hibariasztás-témáját")
+html = c_anya.get("/ertesitesek").get_data(as_text=True)
+ok('id="hibaTema"' not in html, "a szülő nem lát hibariasztás-téma mezőt")
 
 cfg = json.loads((work / "config.json").read_text(encoding="utf-8"))
 cfg["AUTH"]["FIOKOK"] = False
@@ -142,7 +161,7 @@ fh.set_ertesites(gy1["id"], digest=True)
 fh.set_ertesites(fh.get_by_username("anya")["id"], sync=False, digest=False)
 fh.set_ertesites(fh.get_by_username("apa")["id"], sync=False, digest=False)
 ok(kreta._globalis_cimzett("sync") == "", "ha a szülő/admin is kikapcsolja, nincs globális")
-ok(kreta._hiba_cimzett() == "globalis-teszt", "hibariasztás a globális témára megy")
+ok(kreta._hiba_cimzett() == hiba_tema, "hibariasztás az admin hiba-témájára megy")
 fh.set_ertesites(fh.get_by_username("anya")["id"], sync=True, digest=True)
 fh.set_ertesites(fh.get_by_username("apa")["id"], sync=True, digest=True)
 
@@ -183,13 +202,13 @@ fh.set_ertesites(gy2["id"], sync=True)
 fh.set_ertesites(fh.get_by_username("anya")["id"], sync=True)
 fh.set_ertesites(fh.get_by_username("apa")["id"], sync=True)
 
-print("\n6) Hiba: csak a globális témára, gyereknek soha")
+print("\n6) Hiba: csak az admin hiba-témájára, szülő/gyerek soha")
 calls.clear()
 kreta.notify_sync_result("error", [], "manual", 1.0)
-ok(len(calls) == 1 and calls[0]["topic"] == "globalis-teszt",
-   "a hiba a globális témára megy")
-ok(all(c["topic"] != tema1 and c["topic"] != tema2 for c in calls),
-   "a gyerekek nem kapnak hibariasztást")
+ok(len(calls) == 1 and calls[0]["topic"] == hiba_tema,
+   "a hiba az admin hiba-témájára megy")
+ok(all(c["topic"] not in ("globalis-teszt", tema1, tema2) for c in calls),
+   "a szülő globális témája és a gyerekek nem kapnak hibariasztást")
 
 print("\n7) Digest: gyerekenként a saját témára")
 kreta.digest_settings = lambda: {"enabled": True, "include_names": True}
@@ -241,6 +260,20 @@ fh.set_topic(gy1["id"], "")
 kreta._ertesites_teszt_utolso.clear()
 res = c1.post("/api/ertesitesek/teszt")
 ok(res.status_code == 400, "téma nélkül a gyerek tesztje 400")
+
+print("\n9) Admin hiba-teszt API")
+c_apa = belep("apa", "titok1234")
+calls.clear()
+res = c_apa.post("/api/ertesitesek/hiba-teszt")
+ok(res.status_code == 200 and calls and calls[-1]["topic"] == hiba_tema,
+   "az admin hiba-tesztje a hiba-témára megy")
+res = c_anya.post("/api/ertesitesek/hiba-teszt")
+ok(res.status_code == 403, "a szülő nem küldhet hiba-tesztet")
+res = c_anya.put("/api/ertesitesek/hiba-tema", json={"topic": "sulihub-x"})
+ok(res.status_code == 403, "a szülő nem állíthat hiba-témát")
+res = c_apa.put("/api/ertesitesek/hiba-tema", json={"topic": "__uj__"})
+ok(res.status_code == 200 and res.get_json().get("topic", "").startswith("sulihub-"),
+   "az admin új hiba-témát generálhat")
 
 print("\nKÉSZ" if not _hibak else f"\nKÉSZ — {len(_hibak)} HIBA")
 sys.exit(1 if _hibak else 0)

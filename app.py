@@ -327,6 +327,8 @@ def ertesitesek_page():
         "ertesitesek.html",
         felhasznalo=user,
         fiok_tema=(user.get("ntfy_topic") or "").strip(),
+        hiba_tema=((user.get("hiba_topic") or "").strip()
+                   if user["szerep"] == "admin" else ""),
         globalis_tema=_ntfy_target()[1] if NTFY_TOPIC else "",
         gyerekek=gyerekek,
         app_version=get_app_version(),
@@ -396,6 +398,44 @@ def api_ertesitesek_teszt():
     return jsonify({"status": "ok"})
 
 
+@app.put("/api/ertesitesek/hiba-tema")
+def api_ertesitesek_hiba_tema():
+    """Az admin hibariasztás-témájának beállítása/törlése (Kaneo #175)."""
+    user = g.get("felhasznalo") or kreta_felhasznalok.current_user()
+    if not user:
+        return jsonify({"error": "Bejelentkezés szükséges."}), 401
+    if user["szerep"] != "admin":
+        return jsonify({"error": "Hibariasztás-témát csak admin állíthat be."}), 403
+    data = request.get_json(silent=True) or {}
+    tema = str(data.get("topic") or "").strip()
+    if tema == "__uj__":
+        tema = kreta_felhasznalok.new_topic()
+    try:
+        tema = kreta_felhasznalok.set_hiba_topic(user["id"], tema, NTFY_TOPIC)
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+    return jsonify({"status": "ok", "topic": tema})
+
+
+@app.post("/api/ertesitesek/hiba-teszt")
+def api_ertesitesek_hiba_teszt():
+    """Teszt üzenet az admin hibariasztás-témájára."""
+    user = g.get("felhasznalo") or kreta_felhasznalok.current_user()
+    if not user:
+        return jsonify({"error": "Bejelentkezés szükséges."}), 401
+    if user["szerep"] != "admin":
+        return jsonify({"error": "Csak admin küldhet hibariasztás-tesztet."}), 403
+    cel = str(user.get("hiba_topic") or "").strip()
+    if not cel:
+        return jsonify({"error": "Nincs beállított hibariasztás-téma."}), 400
+    if not send_notification(
+            "SuliHub – hiba-teszt",
+            "Ez egy teszt hibariasztás. Ha látod, a hibaértesítés működik.",
+            3, ["rotating_light"], topic=cel):
+        return jsonify({"error": "Az üzenet nem indult el (nincs téma)."}), 400
+    return jsonify({"status": "ok"})
+
+
 def _felhasznalo_json(user: dict) -> dict:
     return {
         "id": user["id"],
@@ -406,6 +446,7 @@ def _felhasznalo_json(user: dict) -> dict:
         "diak_nev": user.get("diak_nev") or "",
         "aktiv": bool(user["aktiv"]),
         "ntfy_topic": (user.get("ntfy_topic") or "").strip(),
+        "hiba_topic": (user.get("hiba_topic") or "").strip(),
         "ertesites_sync": bool(user.get("ertesites_sync")),
         "ertesites_digest": bool(user.get("ertesites_digest")),
         "letrehozva": user.get("letrehozva") or "",
@@ -1130,20 +1171,19 @@ def _gyerek_cimzett(diak, tipus):
 
 
 def _hiba_cimzett():
-    """Hibariasztás: csak szülő (ha nincs, admin); gyerek soha.
+    """Hibariasztás: **csak admin** (Kaneo #175).
 
-    A szülő és az admin ugyanazt a globális témát használja, ezért a globális
-    témára küldött riasztást a gyakorlatban mindkettő megkapja — a gyerekek nem.
-    Nyitott módban (nincs fiók) a régi viselkedés: globális téma.
+    A szülő és az admin közös globális témája nem kap hibariasztást; az adminnak
+    külön `hiba_topic`-ja van (ha nincs beállítva, nincs hiba-push). Nyitott
+    módban (nincs fiók) a régi viselkedés: globális téma.
     """
     if (not kreta_felhasznalok.fiokok_engedelyezve()
             or not kreta_felhasznalok.has_active_users()):
         return NTFY_TOPIC
-    accounts = kreta_felhasznalok.active_accounts()
-    if any(u["szerep"] == "szulo" for u in accounts):
-        return NTFY_TOPIC
-    if any(u["szerep"] == "admin" for u in accounts):
-        return NTFY_TOPIC
+    for user in kreta_felhasznalok.active_accounts("admin"):
+        tema = str(user.get("hiba_topic") or "").strip()
+        if tema:
+            return tema
     return ""
 
 

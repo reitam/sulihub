@@ -28,7 +28,7 @@ a saját szerveren maradnak.
 > [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md). A saját kód **MIT licenc**
 > alatt áll: [`LICENSE`](LICENSE).
 
-**Legutóbbi kiadás:** `v2.12.0` (2026-12-02) | [Kiadások](https://github.com/reitam/sulihub/releases)
+**Legutóbbi kiadás:** `v2.13.0` (2026-12-02) | [Kiadások](https://github.com/reitam/sulihub/releases)
 
 ---
 
@@ -58,9 +58,10 @@ a saját szerveren maradnak.
 - Átfedés-védelem, perzisztált futástörténet, részleges hibakezelés.
 
 ### 🔔 Push értesítések (ntfy)
-- **Hiba / részleges hiba:** mindig megy, futásonként **egy** üzenet. Ismétlődő
- hiba vagy token-lejárat esetén a szinkron-egészség riasztása **ugyanebbe az egy**
- üzenetbe kerül.
+- **Hiba / részleges hiba:** mindig megy, futásonként **egy** üzenet. Fiók-módban
+  az **admin hibariasztás-témájára** (ha nincs beállítva, nem megy), a szülő nem
+  kapja meg. Ismétlődő hiba vagy token-lejárat esetén a szinkron-egészség
+  riasztása **ugyanebbe az egy** üzenetbe kerül.
 - **Új információ:** futásonként **egy** üzenet, a **napi összefoglalóval azonos
  részletességgel** (jegyek súlyozással, házik, dolgozatok, feljegyzések,
  hiányzások, igazolások, üzenetek, holnap esedékes), diákonként csoportosítva.
@@ -205,9 +206,10 @@ A fejléc fiók-menüjének **Értesítések** pontja (`/ertesitesek`) mindenkin
   a gyerekek témái read-only listában látszanak.
 - **Mindenki** külön kapcsolhatja a **sync** (új adatok) és a **digest** (esti
   összefoglaló) üzeneteket.
-- **Hibariasztás** (szinkronhiba, token-lejárat) csak a globális témára megy —
-  gyerek soha nem kap ilyet. Mivel a szülő és az admin ugyanazt a globális témát
-  használja, a riasztást a gyakorlatban mindkettő megkapja.
+- **Hibariasztás** (szinkronhiba, token-lejárat) **csak az adminhoz** megy, külön
+  **hibariasztás-témára** (az Értesítések oldalon állítható be); a szülő és a
+  gyerekek nem kapják meg. Ha nincs beállítva admin hiba-téma, hiba esetén nem
+  megy push (az oldal figyelmeztet).
 - A téma neve **titok**: hosszú, véletlen; az ntfy appban erre a névre kell
   feliratkozni. A „Teszt üzenet” gombbal ellenőrizhető.
 

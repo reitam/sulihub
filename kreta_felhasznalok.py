@@ -47,6 +47,7 @@ CREATE TABLE IF NOT EXISTS felhasznalok (
     modositva TEXT,
     utolso_belepes TEXT,
     ntfy_topic TEXT,
+    hiba_topic TEXT,
     ertesites_sync INTEGER NOT NULL DEFAULT 1,
     ertesites_digest INTEGER NOT NULL DEFAULT 1
 )
@@ -95,6 +96,7 @@ def ensure_schema(conn: sqlite3.Connection | None = None) -> None:
         oszlopok = {row[1] for row in conn.execute("PRAGMA table_info(felhasznalok)")}
         for nev, ddl in (
             ("ntfy_topic", "ntfy_topic TEXT"),
+            ("hiba_topic", "hiba_topic TEXT"),
             ("ertesites_sync", "ertesites_sync INTEGER NOT NULL DEFAULT 1"),
             ("ertesites_digest", "ertesites_digest INTEGER NOT NULL DEFAULT 1"),
         ):
@@ -232,6 +234,36 @@ def validate_topic(topic) -> str:
     return t
 
 
+def _topic_owner(topic: str, uid: int | None = None):
+    """A témát használó másik fiók (ntfy- vagy hiba-téma), vagy None."""
+    conn = get_db_connection()
+    try:
+        return conn.execute(
+            "SELECT id, nev FROM felhasznalok"
+            " WHERE (ntfy_topic = ? OR hiba_topic = ?) AND id != ? LIMIT 1",
+            (topic, topic, int(uid) if uid else -1)).fetchone()
+    finally:
+        conn.close()
+
+
+def _globalis_tema_alap(globalis_tema: str | None) -> str:
+    if globalis_tema is not None:
+        return str(globalis_tema or "").strip()
+    cfg = load_config() or {}
+    return str((cfg.get("NTFY") or {}).get("TOPIC") or "").strip()
+
+
+def _validate_uj_tema(uid: int, topic: str, globalis_tema: str | None) -> str:
+    t = validate_topic(topic)
+    if t and t == _globalis_tema_alap(globalis_tema):
+        raise ValueError("A rendszer globális témája nem használható egyéni témaként.")
+    if t:
+        sor = _topic_owner(t, uid)
+        if sor:
+            raise ValueError(f"Ez a téma már egy másik fiókhoz tartozik ({sor['nev']}).")
+    return t
+
+
 def set_topic(uid: int, topic: str, globalis_tema: str | None = None) -> str:
     """A fiók ntfy-témájának beállítása/törlése (egyedi, nem a globális téma).
 
@@ -239,26 +271,30 @@ def set_topic(uid: int, topic: str, globalis_tema: str | None = None) -> str:
     """
     if not get_user(uid):
         raise ValueError("Nincs ilyen fiók.")
-    if globalis_tema is None:
-        cfg = load_config() or {}
-        globalis_tema = str((cfg.get("NTFY") or {}).get("TOPIC") or "")
-    t = validate_topic(topic)
-    if t and t == str(globalis_tema or "").strip():
-        raise ValueError("A rendszer globális témája nem használható egyéni témaként.")
-    if t:
-        conn = get_db_connection()
-        try:
-            sor = conn.execute(
-                "SELECT id, nev FROM felhasznalok WHERE ntfy_topic = ? AND id != ?",
-                (t, int(uid))).fetchone()
-        finally:
-            conn.close()
-        if sor:
-            raise ValueError(f"Ez a téma már egy másik fiókhoz tartozik ({sor['nev']}).")
+    t = _validate_uj_tema(uid, topic, globalis_tema)
     conn = get_db_connection()
     try:
         conn.execute(
             "UPDATE felhasznalok SET ntfy_topic = ?, modositva = ? WHERE id = ?",
+            (t or None, _now(), int(uid)))
+        conn.commit()
+    finally:
+        conn.close()
+    return t
+
+
+def set_hiba_topic(uid: int, topic: str, globalis_tema: str | None = None) -> str:
+    """Az admin hibariasztás-témájának beállítása/törlése (csak admin fióknak)."""
+    user = get_user(uid)
+    if not user:
+        raise ValueError("Nincs ilyen fiók.")
+    if user.get("szerep") != "admin":
+        raise ValueError("Hibariasztás-témát csak admin fiók állíthat be.")
+    t = _validate_uj_tema(uid, topic, globalis_tema)
+    conn = get_db_connection()
+    try:
+        conn.execute(
+            "UPDATE felhasznalok SET hiba_topic = ?, modositva = ? WHERE id = ?",
             (t or None, _now(), int(uid)))
         conn.commit()
     finally:
@@ -368,11 +404,13 @@ def update_user(uid: int, *, nev=None, felhasznalonev=None, szerep=None,
     conn = get_db_connection()
     try:
         uj_tema = jelenlegi.get("ntfy_topic") if uj_szerep == "gyerek" else None
+        uj_hiba = jelenlegi.get("hiba_topic") if uj_szerep == "admin" else None
         conn.execute(
             "UPDATE felhasznalok SET nev = ?, felhasznalonev = ?, szerep = ?,"
-            " diak_nev = ?, aktiv = ?, ntfy_topic = ?, modositva = ? WHERE id = ?",
+            " diak_nev = ?, aktiv = ?, ntfy_topic = ?, hiba_topic = ?, modositva = ?"
+            " WHERE id = ?",
             (uj_nev, uj_fnev, uj_szerep, uj_diak or None, 1 if uj_aktiv else 0,
-             uj_tema, _now(), int(uid)))
+             uj_tema, uj_hiba, _now(), int(uid)))
         conn.commit()
     finally:
         conn.close()

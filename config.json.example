@@ -25,7 +25,7 @@
   },
   "ENABLE_REWARDS": true,
   "NTFY": {
-    "_comment": "Push ertesites. CSAK akkor hasznalja, ha a .env-ben NINCS NTFY_TOPIC (az env erosebb). Ures TOPIC = nincs ertesites. A topic neve maga a cim: az ntfy appban ugyanerre a nevere kell feliratkozni, ezert hosszu, veletlen nevet hasznalj. Fiok-modban ez a GLOBALIS tema (szulo/admin + hibariasztas); a gyerekek sajat temat allitanak be a felulet Ertesitesek oldalan. Ellenorzes: POST /api/ntfy/test",
+    "_comment": "Push ertesites. CSAK akkor hasznalja, ha a .env-ben NINCS NTFY_TOPIC (az env erosebb). Ures TOPIC = nincs ertesites. A topic neve maga a cim: az ntfy appban ugyanerre a nevere kell feliratkozni, ezert hosszu, veletlen nevet hasznalj. Fiok-modban ez a GLOBALIS tema (szulo/admin digest/sync); a gyerekek sajat temat allitanak be, a hibariasztas pedig az admin kulon hiba-temajara megy (Ertesitesek oldal). Ellenorzes: POST /api/ntfy/test",
     "TOPIC": "",
     "URL": "https://ntfy.sh",
     "_comment_notify_new": "Uj informacio eseten push (a napi osszefoglalo reszletesseggel). Sikeres, valtozas nelkuli futas nem kuld; hiba mindig megy. A regi NOTIFY_SUCCESS kulcsot is elfogadja.",
