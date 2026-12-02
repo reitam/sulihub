@@ -19,16 +19,14 @@
         border-radius: 16px; box-shadow: 0 10px 30px rgba(13, 110, 253, .10);
         padding: 1.6rem 1.5rem 1.4rem;
     }
-    .belepes-logo { display: block; margin: 0 auto .6rem; width: 132px; height: auto; }
-    .belepes-cim { text-align: center; font-weight: 700; color: #0b2a6b; font-size: 1.15rem; }
-    .belepes-alcim { text-align: center; color: #6c757d; font-size: .85rem; margin-bottom: 1.2rem; }
+    .belepes-logo { display: block; margin: 0 auto .35rem; width: 132px; height: auto; }
+    .belepes-alcim { text-align: center; color: #6c757d; font-size: .88rem; margin-bottom: 1.2rem; }
     .belepes-lablec { text-align: center; color: #94a3b8; font-size: .74rem; margin-top: 1rem; }
 </style>
 </head>
 <body>
 <div class="belepes-kartya">
     <img src="{{ url_for('static', filename='img/sulihub-logo.png') }}" alt="SuliHub" class="belepes-logo">
-    <div class="belepes-cim">SuliHub</div>
     <div class="belepes-alcim">KRÉTA adatok egy helyen</div>
 
     {% if hiba %}
