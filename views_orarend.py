@@ -8,6 +8,7 @@ az URL-ek változatlanok. A PDF export szándékosan az `app.py`-ban maradt (#96
 import json
 import os
 import re
+import sqlite3
 from datetime import datetime, timedelta
 
 from flask import Response, jsonify, request
@@ -15,6 +16,7 @@ from kreta_felhasznalok import biztos_diak, current_user, diak_szuro
 from reportlab.lib import colors
 
 import kreta_naptar
+import kreta_orarend_valtozas
 import kreta_sajat_orarend
 import kreta_tanev
 from kreta_db import get_db_connection, set_meta
@@ -269,6 +271,15 @@ def api_orarend_naptar():
 
     cursor.execute(query, params)
     rows = cursor.fetchall()
+    try:
+        valtozasok = kreta_orarend_valtozas.legutobbi_valtozasok(
+            conn, diak=diak or None, tanev=kreta_tanev.current_tanev())
+    except sqlite3.Error:
+        valtozasok = []
+    valt_by_key = {}
+    for ch in valtozasok:
+        valt_by_key.setdefault(
+            (ch.get("diak_nev") or "", ch.get("kulcs") or ""), []).append(ch)
     sajat_alkalmak = kreta_sajat_orarend.expand_occurrences(
         conn,
         diak=diak,
@@ -292,6 +303,27 @@ def api_orarend_naptar():
 
         student_colors = diak_color_map.get(d_nev, {"bg": "#0d6efd", "border": "#0a58ca"})
 
+        # Változásjelölés (Kaneo #132): csak a jelenleg is fennálló, az
+        # EREDETI értéktől eltérő változásokat mutatjuk.
+        valt = []
+        for ch in valt_by_key.get(
+                (d_nev, kreta_orarend_valtozas.kulcs_ertek(r)), []):
+            if not kreta_orarend_valtozas.valtozas_aktiv(r, ch):
+                continue
+            valt.append({
+                "tipus": ch.get("valtozas_tipus") or "",
+                "regi": ch.get("regi_ertek") or "",
+                "uj": ch.get("uj_ertek") or "",
+                "datum": ch.get("rogzites_nap") or "",
+                "nap": ch.get("nap") or "",
+            })
+        elmarad = (r["allapot"] or "").strip().casefold() == "elmaradt"
+        class_names = []
+        if valt:
+            class_names.append("orarend-valtozott")
+        if elmarad:
+            class_names.append("orarend-elmarad")
+
         if is_all_day:
             title = f"🔴 {d_nev}: {tantargy}" if multi_student else f"🔴 {tantargy}"
             bg_color = "#fd7e14"
@@ -303,6 +335,10 @@ def api_orarend_naptar():
             bg_color = student_colors["bg"]
             border_color = student_colors["border"]
 
+        if elmarad:
+            bg_color = "#6c757d"
+            border_color = "#495057"
+
         events.append({
             "id": r["id"],
             "title": title,
@@ -312,12 +348,15 @@ def api_orarend_naptar():
             "backgroundColor": bg_color,
             "borderColor": border_color,
             "textColor": contrast_text(bg_color),
+            "classNames": class_names,
             "extendedProps": {
                 "diak": d_nev,
                 "tantargy": tantargy,
                 "tanar": tanar,
                 "terem": terem,
-                "nap": r["nap"] or ""
+                "nap": r["nap"] or "",
+                "valtozasok": valt,
+                "elmarad": elmarad,
             }
         })
 

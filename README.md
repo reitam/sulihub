@@ -97,8 +97,10 @@ a saját szerveren maradnak.
 - A szinkron **4 hétre előre** kéri le az órarendet (aktuális hét + 3), a **múltbeli
  órákat megőrzi** — csak az aktuális ablak cserélődik.
 - **Órarendváltozás-figyelés:** a csere előtti diff terem-, tanár-, helyettesítés-
-  és elmaradás-változást rögzít (a tantárgy/téma változása nem), napi
-  flapping-szűréssel; az esti digest egy összevont sort mutat.
+  és elmaradás-változást rögzít (a tantárgy/téma változása nem) az **eredeti
+  értékhez** képest; a heti naptárban a változott óra jelvényt/szegélyt kap, a
+  részletekben az eredeti → aktuális érték látszik; az esti digest egy összevont
+  sort mutat.
 
 ### 🧭 Áttekintés (dashboard)
 - Nyitó fül **6 kattintható csempével** (**következő házi feladatok** és **következő

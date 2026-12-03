@@ -11,11 +11,14 @@ csak a valódi változásokat rögzítjük:
 - helyettesítés (`HelyettesTanarNeve`),
 - elmaradó óra (`Allapot = Elmaradt` vagy a KRÉTA `UresOra` típusa).
 
-A tantárgy/téma változása szándékosan nem számít. A rögzítés naponta
-legfeljebb egy bejegyzést tart fenn óránként és változástípusonként
-(flapping-szűrés): ha a nap folyamán visszaáll az eredeti érték, a bejegyzés
-törlődik; ha tovább változik, a bejegyzés frissül. Az esti digest egyetlen
-összevont sort mutat a napi változásokról.
+A tantárgy/téma változása szándékosan nem számít. A rögzítés óránként és
+változástípusonként **egy rekordot** tart fenn a tanévben: a `regi_ertek` az
+**eredeti** (első észlelt) érték, az `uj_ertek` az aktuális. Ha az aktuális
+visszaáll az eredetire, a rekord törlődik; ha tovább változik, az `uj_ertek`
+frissül. Így a vizuális jelölés nem a szinkronok közti átmenetet, hanem az
+eredeti állapothoz való eltérést mutatja, és nem tűnik el a következő szinkron
+után. Az esti digest csak a változás napján jelez (a `rogzites_nap` alapján),
+egyetlen összevont sorban.
 
 A modul szándékosan független a Flask-től és a Playwrighttól, így közvetlenül
 tesztelhető.
@@ -36,11 +39,69 @@ ELMARAD = "elmarad"
 TIPUSOK = (TEREM, TANAR, HELYETTESITES, ELMARAD)
 
 
+def _dedupe_valtozasok(conn: sqlite3.Connection) -> None:
+    """A v11-es napi kulcsú rekordok összevonása tanéves kulcsra.
+
+    A v11-es séma még `(diák, rögzítés napja, kulcs, típus)` szerint tárolt,
+    ezért egy órához több napi rekord is tartozhatott. Az új szemléletben egy
+    órának/típusnak egy rekordja van a tanévben: a legkorábbi `regi_ertek`
+    (eredeti) és a legutóbbi `uj_ertek` (aktuális) marad. Ha a kettő egyezik,
+    nincs valódi változás, a rekord törlődik.
+    """
+    try:
+        csoportok = conn.execute(
+            f"SELECT diak_nev, tanev, kulcs, valtozas_tipus FROM {TABLA}"
+            " GROUP BY diak_nev, tanev, kulcs, valtozas_tipus HAVING COUNT(*) > 1"
+        ).fetchall()
+    except sqlite3.Error:
+        return
+    for csoport in csoportok:
+        kulcs = tuple(csoport)
+        rows = _fetch_dicts(
+            conn,
+            f"SELECT * FROM {TABLA} WHERE diak_nev = ? AND tanev = ?"
+            " AND kulcs = ? AND valtozas_tipus = ? ORDER BY rogzites_nap, id",
+            kulcs,
+        )
+        if not rows:
+            continue
+        elso, utolso = rows[0], rows[-1]
+        conn.execute(
+            f"DELETE FROM {TABLA} WHERE diak_nev = ? AND tanev = ?"
+            " AND kulcs = ? AND valtozas_tipus = ?",
+            kulcs,
+        )
+        if _text(elso.get("regi_ertek")) == _text(utolso.get("uj_ertek")):
+            continue
+        conn.execute(
+            f"INSERT INTO {TABLA}"
+            " (diak_nev, tanev, rogzites_nap, nap, ora_sorszam, tantargy, kulcs,"
+            "  valtozas_tipus, regi_ertek, uj_ertek, letrehozva)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (
+                utolso.get("diak_nev") or "",
+                utolso.get("tanev") or "",
+                utolso.get("rogzites_nap") or "",
+                utolso.get("nap") or "",
+                utolso.get("ora_sorszam") or 0,
+                utolso.get("tantargy") or "",
+                utolso.get("kulcs") or "",
+                utolso.get("valtozas_tipus") or "",
+                elso.get("regi_ertek") or "",
+                utolso.get("uj_ertek") or "",
+                utolso.get("letrehozva") or "",
+            ),
+        )
+
+
 def ensure_schema(conn: sqlite3.Connection) -> None:
     """Az `orarend` új oszlopai + a változás-tábla létrehozása (idempotens).
 
-    A migráció (séma v11) és a szinkron mentője is ezt hívja, így a tábla akkor
-    is létrejön, ha a DB-t a régi `kreta_playwright.init_db()` készítette.
+    A migráció (séma v11/v12) és a szinkron mentője is ezt hívja, így a tábla
+    akkor is létrejön, ha a DB-t a régi `kreta_playwright.init_db()` készítette.
+    A v12-ben a változásrekord kulcsa tanéves: egy órának/típusnak egy rekordja
+    van, amely az **eredeti** értéket (`regi_ertek`) és az aktuálisat (`uj_ertek`)
+    őrzi.
     """
     oszlopok = {row[1] for row in conn.execute("PRAGMA table_info(orarend)").fetchall()}
     if oszlopok:
@@ -70,9 +131,18 @@ def ensure_schema(conn: sqlite3.Connection) -> None:
         )
         """
     )
+    # v11 -> v12: a régi napi egyedi index helyett tanéves kulcs. A meglévő
+    # napi rekordokat előbb összevonjuk, különben a szigorúbb index nem jön létre.
+    regi_index = conn.execute(
+        "SELECT sql FROM sqlite_master WHERE type='index' AND name=?",
+        (f"idx_{TABLA}_egyedi",),
+    ).fetchone()
+    if regi_index and "rogzites_nap" in (_text(regi_index[0])):
+        conn.execute(f"DROP INDEX IF EXISTS idx_{TABLA}_egyedi")
+    _dedupe_valtozasok(conn)
     conn.execute(
         f"CREATE UNIQUE INDEX IF NOT EXISTS idx_{TABLA}_egyedi "
-        f"ON {TABLA}(diak_nev, rogzites_nap, kulcs, valtozas_tipus)"
+        f"ON {TABLA}(diak_nev, tanev, kulcs, valtozas_tipus)"
     )
     conn.execute(
         f"CREATE INDEX IF NOT EXISTS idx_{TABLA}_diak "
@@ -196,34 +266,35 @@ def _match(old_rows: list[dict], matched: set[int], new_row: dict) -> int | None
 def _store(conn: sqlite3.Connection, diak_nev: str, rogzites_nap: str,
            row: dict, tipus: str, o_ertek: str, uj_ertek: str,
            letrehozva: str) -> str:
-    """Egy változás rögzítése a napi flapping-szűréssel.
+    """Egy változás rögzítése az **eredeti** értékhez képest.
 
-    - nincs mai bejegyzés és tényleg változott -> beszúrás;
-    - van mai bejegyzés, és az új érték az eredeti -> törlés (visszaállt);
-    - van mai bejegyzés, de tovább változott -> frissítés (egy sor marad).
+    A tanévben óránként/típusonként egy rekord van: a `regi_ertek` az első
+    észlelt (eredeti) érték marad, az `uj_ertek` az aktuális. Ha az aktuális
+    visszaáll az eredetire, a rekord törlődik (nincs valódi változás).
     """
     if o_ertek == uj_ertek:
         return ""
     kulcs = _kulcs(row)
     if not kulcs:
         return ""
-    mai = conn.execute(
+    tanev = _tanev(row)
+    meglevo = conn.execute(
         f"SELECT id, regi_ertek, uj_ertek FROM {TABLA}"
-        " WHERE diak_nev = ? AND rogzites_nap = ? AND kulcs = ?"
+        " WHERE diak_nev = ? AND tanev = ? AND kulcs = ?"
         " AND valtozas_tipus = ?",
-        (diak_nev, rogzites_nap, kulcs, tipus),
+        (diak_nev, tanev, kulcs, tipus),
     ).fetchone()
-    if mai:
-        if uj_ertek == _text(mai[1]):
-            conn.execute(f"DELETE FROM {TABLA} WHERE id = ?", (mai[0],))
+    if meglevo:
+        if uj_ertek == _text(meglevo[1]):
+            conn.execute(f"DELETE FROM {TABLA} WHERE id = ?", (meglevo[0],))
             return "torolt"
-        if uj_ertek != _text(mai[2]):
-            conn.execute(
-                f"UPDATE {TABLA} SET uj_ertek = ?, letrehozva = ? WHERE id = ?",
-                (uj_ertek, letrehozva, mai[0]),
-            )
-            return "frissitett"
-        return ""
+        conn.execute(
+            f"UPDATE {TABLA} SET uj_ertek = ?, rogzites_nap = ?, nap = ?,"
+            " ora_sorszam = ?, tantargy = ?, letrehozva = ? WHERE id = ?",
+            (uj_ertek, rogzites_nap, _day(row), _ora(row), _tantargy(row),
+             letrehozva, meglevo[0]),
+        )
+        return "frissitett"
     conn.execute(
         f"INSERT INTO {TABLA}"
         " (diak_nev, tanev, rogzites_nap, nap, ora_sorszam, tantargy, kulcs,"
@@ -231,7 +302,7 @@ def _store(conn: sqlite3.Connection, diak_nev: str, rogzites_nap: str,
         " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         (
             diak_nev,
-            _tanev(row),
+            tanev,
             rogzites_nap,
             _day(row),
             _ora(row),
@@ -254,6 +325,10 @@ def diff_and_store(conn: sqlite3.Connection, diak_nev: str,
     `new_rows`: a mentésre váró, normalizált sorok.
     Visszaad: az **ebben a futásban** történt műveletek (`uj`/`frissitett`/
     `torolt`) listáját — a naplózáshoz és a tesztekhez.
+
+    A rekordok az **eredeti** értékhez képest készülnek: ha egy óra többször
+    változik a tanévben, a `regi_ertek` marad az első, az `uj_ertek` követi az
+    aktuálisat. Ha visszaáll az eredeti, a rekord törlődik.
     """
     now = now or datetime.now()
     letrehozva = now.strftime("%Y-%m-%d %H:%M:%S")
@@ -278,13 +353,13 @@ def diff_and_store(conn: sqlite3.Connection, diak_nev: str,
     for nr in new:
         oi = _match(old, matched, nr)
         if oi is None:
-            # Új óra, vagy egy korábban elmaradásként rögzített óra visszatért.
+            # Új óra, vagy egy korábban elmaradásként rögzített óra visszatért:
+            # az esetleges régi (más életű) változásrekordok nem maradhatnak meg.
             kulcs = _kulcs(nr)
             if kulcs:
                 torolt = conn.execute(
-                    f"DELETE FROM {TABLA} WHERE diak_nev = ? AND rogzites_nap = ?"
-                    " AND kulcs = ? AND valtozas_tipus = ?",
-                    (diak_nev, rogzites_nap, kulcs, ELMARAD),
+                    f"DELETE FROM {TABLA} WHERE diak_nev = ? AND tanev = ? AND kulcs = ?",
+                    (diak_nev, _tanev(nr), kulcs),
                 ).rowcount
                 if torolt:
                     akciok.append("torolt")
@@ -350,6 +425,57 @@ def collect_changes_since(conn: sqlite3.Connection, diak_nev: str,
         " ORDER BY nap, ora_sorszam, valtozas_tipus, id",
         (diak_nev, stamp),
     )
+
+
+def kulcs_ertek(row) -> str:
+    """Egy órarendi sor változás-kulcsa (KRÉTA `Uid` vagy tartalék kulcs)."""
+    return _kulcs(row)
+
+
+def legutobbi_valtozasok(conn: sqlite3.Connection, diak: str | None = None,
+                         tanev: str | None = None) -> list[dict]:
+    """A legutóbbi változás óránként és típusonként (a vizuális jelöléshez).
+
+    A táblában egy tanévben több napi rekord is lehet ugyanarra az órára; a
+    legfrissebbet adjuk vissza `(diák, kulcs, típus)` bontásban. A hívó a
+    `valtozas_aktiv()`-kal dönti el, hogy a jelenlegi órarendi érték még
+    mutatja-e a változást.
+    """
+    sql = f"SELECT * FROM {TABLA} WHERE 1=1"
+    params: list[str] = []
+    if diak:
+        sql += " AND diak_nev = ?"
+        params.append(diak)
+    if tanev:
+        sql += " AND tanev = ?"
+        params.append(tanev)
+    sql += " ORDER BY rogzites_nap DESC, id DESC"
+    rows = _fetch_dicts(conn, sql, tuple(params))
+    latest: dict[tuple, dict] = {}
+    for row in rows:
+        key = (row.get("diak_nev") or "", row.get("kulcs") or "",
+               row.get("valtozas_tipus") or "")
+        latest.setdefault(key, row)
+    return list(latest.values())
+
+
+def valtozas_aktiv(row, change: dict) -> bool:
+    """A jelenlegi órarendi sor még mutatja-e a rögzített változást.
+
+    Az elmaradásnál csak a tényleges elmaradást jelöljük (a visszavonást nem);
+    a helyettesítésnél a jelenlegi `helyettes` mezőt hasonlítjuk.
+    """
+    tipus = _text(change.get("valtozas_tipus"))
+    uj = _text(change.get("uj_ertek"))
+    if tipus == TEREM:
+        return _terem(row) == uj
+    if tipus == TANAR:
+        return _tanar(row) == uj
+    if tipus == HELYETTESITES:
+        return _helyettes(row) == uj
+    if tipus == ELMARAD:
+        return uj == "1" and _allapot(row).casefold() == "elmaradt"
+    return False
 
 
 def format_line(changes: list[dict]) -> str:

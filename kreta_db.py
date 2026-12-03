@@ -39,7 +39,7 @@ def get_db_connection():
 # → minden oldal 500-as hibát adott. Ezért a hiányzó sémát itt pótoljuk.
 SCRAPER_TABLES = ("esemenyek", "uzenetek", "orarend", "hianyzasok", "igazolasok")
 APP_OWN_TABLES = ("kifizetesek", "sync_runs", "app_meta", "kommentek")
-SCHEMA_VERSION = 11
+SCHEMA_VERSION = 12
 CORE_TABLES = SCRAPER_TABLES + APP_OWN_TABLES
 _schema_lock = threading.Lock()
 _schema_bootstrapping = False
@@ -253,6 +253,18 @@ def _migracio_11(conn):
     kreta_orarend_valtozas.ensure_schema(conn)
 
 
+def _migracio_12(conn):
+    """v12: a változásrekord az **eredeti** értékhez képest (Kaneo #132).
+
+    A v11 még naponta tárolt; az új szemléletben óránként/típusonként egy
+    rekord van a tanévben, a `regi_ertek` az eredeti, az `uj_ertek` az aktuális
+    érték. A meglévő napi rekordokat az `ensure_schema` összevonja, és a régi
+    egyedi indexet az új, tanéves kulcsúra cseréli.
+    """
+    import kreta_orarend_valtozas
+    kreta_orarend_valtozas.ensure_schema(conn)
+
+
 # Verziózott migrációs lánc (Kaneo #91). A meglévő oszlop-hozzáadásokat az
 # idempotens init_db_extensions végzi (base séma), az új változások ide jönnek.
 MIGRATIONS = [
@@ -264,6 +276,7 @@ MIGRATIONS = [
     (9, _migracio_9),
     (10, _migracio_10),
     (11, _migracio_11),
+    (12, _migracio_12),
 ]
 
 

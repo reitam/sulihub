@@ -710,6 +710,28 @@ $(document).ready(function() {
                         </div>`);
                 } else {
                     let bodyText = `Diák: ${props.diak}\nÓra / Esemény: ${props.tantargy}\nTanár: ${props.tanar || '-'}\nTerem: ${props.terem || '-'}`;
+                    if (props.elmarad) bodyText += `\nÁllapot: Elmarad`;
+                    if (props.valtozasok && props.valtozasok.length) {
+                        bodyText += `\nVáltozások:`;
+                        props.valtozasok.forEach(function(v) {
+                            const datum = v.datum ? ` (${fmtIsoToHu(v.datum)})` : '';
+                            if (v.tipus === 'terem') {
+                                bodyText += `\n• Terem: ${v.regi || '–'} → ${v.uj}${datum}`;
+                            } else if (v.tipus === 'tanar') {
+                                bodyText += `\n• Tanár: ${v.regi || '–'} → ${v.uj}${datum}`;
+                            } else if (v.tipus === 'helyettesites') {
+                                if (v.uj) {
+                                    bodyText += `\n• Helyettesítés: ${v.uj}` +
+                                        (v.regi ? ` (${v.regi} helyett)` : '') + datum;
+                                } else {
+                                    bodyText += `\n• Helyettesítés vége` +
+                                        (v.regi ? ` (${v.regi})` : '') + datum;
+                                }
+                            } else if (v.tipus === 'elmarad') {
+                                bodyText += `\n• Elmarad${datum}`;
+                            }
+                        });
+                    }
                     $('#detailsModalTitle').html(`<i class="fa-solid fa-clock me-2"></i>${info.event.title}`);
                     reszletekBody(bodyText);
                     actionContainer.addClass('d-none');
@@ -717,6 +739,22 @@ $(document).ready(function() {
 
                 let detailsModal = new bootstrap.Modal(document.getElementById('detailsModal'));
                 detailsModal.show();
+            },
+            eventDidMount: function(info) {
+                const props = info.event.extendedProps || {};
+                if (!props.elmarad && (!props.valtozasok || !props.valtozasok.length)) return;
+                if (info.el.querySelector('.orarend-valtozas-jelveny')) return;
+                const badge = document.createElement('span');
+                badge.className = 'orarend-valtozas-jelveny';
+                if (props.elmarad) {
+                    badge.classList.add('orarend-elmarad-jelveny');
+                    badge.textContent = 'Elmarad';
+                    badge.title = 'Az óra elmarad';
+                } else {
+                    badge.textContent = '⚠';
+                    badge.title = 'Órarend-változás – kattints a részletekért';
+                }
+                info.el.appendChild(badge);
             }
         });
 
@@ -3431,7 +3469,8 @@ $(document).ready(function() {
 
     function reszletekAllapotOsztaly(allapot) {
         const a = String(allapot || '').toLowerCase();
-        if (a.indexOf('lejárt') >= 0 || a.indexOf('igazolatlan') >= 0) return 'text-bg-danger';
+        if (a.indexOf('lejárt') >= 0 || a.indexOf('igazolatlan') >= 0
+                || a.indexOf('elmarad') >= 0) return 'text-bg-danger';
         if (a.indexOf('aktív') >= 0 || a.indexOf('elkész') >= 0 || a === 'igazolt') {
             return 'text-bg-success';
         }

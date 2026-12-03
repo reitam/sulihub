@@ -185,7 +185,7 @@ belépést (a config minden kérésnél újraolvasódik → **újraindítás né
 ### 2.3.3. Értesítések fiókonként (#174, #175)
 
 A push/digest címzése a fiók láthatóságát követi (a fiók/értesítés oszlopok
-séma **v8–v10**, a teljes séma **v11**).
+séma **v8–v10**, a teljes séma **v12**).
 
 - **Adatmodell:** `felhasznalok.ntfy_topic` (egyéni téma, gyereknél),
   `hiba_topic` (admin hibariasztás-témája), valamint `ertesites_sync` és
@@ -670,7 +670,9 @@ A v4 a FTS5 indexet hozza létre, a **v5** a `letrehozva` (first seen) oszlopoka
 újrapecsételését végzi, a **v7** a KRÉTA rekord-azonosítóját
 (`esemenyek.kreta_id`, lásd 3.2.2) adja hozzá; a **v8–v10** a fiókokat és az
 értesítési témákat, a **v11** az órarendváltozás-figyelést (`orarend.kreta_id`/
-`allapot`/`helyettes`, `orarend_valtozas`, lásd 2.21). A scraper alap-DDL továbbra
+`allapot`/`helyettes`, `orarend_valtozas`), a **v12** pedig a változásrekord
+**eredeti értékhez** kötött, tanéves szemléletét (a `regi_ertek` az eredeti, az
+`uj_ertek` az aktuális; lásd 2.21). A scraper alap-DDL továbbra
 is a bootstrap (a táblák első létrehozása), a **minden további séma-változás a
 MIGRATIONS-ba** kerül. Új migrációnál a verziót léptetni kell (`SCHEMA_VERSION`), és a
 `test_db_indexes` ellenőrzi a láncot.
@@ -691,9 +693,15 @@ A régi (2 hetes) ablakhoz képest a naptár előretekerése is négy hétre ele
 vagy `UresOra`) számít; a tantárgy/téma változása nem. Az `orarend` sorok megkapják
 a stabil KRÉTA `Uid`-ot (`kreta_id`), az állapotot (`allapot`) és a helyettest
 (`helyettes`), a változások pedig a tanév-scope-os `orarend_valtozas` táblába
-kerülnek. A rögzítés naponta óránként és típusonként legfeljebb egy bejegyzést tart
-fenn (flapping-szűrés): ha a nap folyamán visszaáll az eredeti érték, a bejegyzés
-törlődik; ha tovább változik, frissül. Az esti digest egyetlen összevont sort mutat.
+kerülnek. A rögzítés óránként és típusonként **egy rekordot** tart fenn a tanévben:
+a `regi_ertek` az **eredeti** (első észlelt) érték, az `uj_ertek` az aktuális. Ha az
+aktuális visszaáll az eredetire, a rekord törlődik; ha tovább változik, az `uj_ertek`
+frissül. Így a **heti naptárban** a változott óra jelvénye nem tűnik el a következő
+(3 óránkénti) szinkron után, mert nem a szinkronok közti átmenetet, hanem az eredeti
+állapothoz való eltérést mutatja. Az esti digest csak a változás napján
+(`rogzites_nap`) jelez, egyetlen összevont sorban. A naptárban a változott óra sárga
+jelvényt/bal szegélyt, elmaradásnál piros „Elmarad” jelölést és szürke hátteret kap;
+a részletekben az **eredeti → aktuális** érték és a változás dátuma látszik.
 Az első szinkronnál a régi, `Uid` nélküli sorok **nem** keltenek téves riasztást, és
 csak a mai/jövőbeli órák változása kerül a digestbe.
 
@@ -964,7 +972,7 @@ Az adatok egyetlen SQLite adatbázisban (`kreta_adatok.db`) vannak, a data köte
 |---|---|---|
 | `esemenyek` | Jegyek, feljegyzések, házik, számonkérések (közös séma) | `esemeny_tipus` különböztet; a `kesz` jelző a házi „elkészült" állapota; a `suly_szazalek` a jegy súlyszázaléka (0 = nincs adat / nem API-ból jött); a `kreta_id` a házi/számonkérés KRÉTA-rekord azonosítója (v7) |
 | `orarend` | Heti órarend sorai (diák, nap, időpont, tantárgy, tanár, terem) | Az aktuális és a következő hét; a `kreta_id` a stabil KRÉTA `Uid`, az `allapot` a naplózás állapota, a `helyettes` a helyettes tanár (v11) |
-| `orarend_valtozas` | **Órarendváltozások**: diák, tanév, rögzítés napja, az óra napja/óraszáma/tantárgya, típus (terem/tanár/helyettesítés/elmarad), régi→új érték | Napi flapping-szűrés: `(diák, rögzítés napja, kulcs, típus)` egyedi; a digest egyetlen összevont sort mutat (v11) |
+| `orarend_valtozas` | **Órarendváltozások**: diák, tanév, rögzítés napja, az óra napja/óraszáma/tantárgya, típus (terem/tanár/helyettesítés/elmarad), **eredeti → aktuális** érték | Tanéves kulcs: `(diák, tanév, kulcs, típus)` egyedi; a `regi_ertek` az eredeti, az `uj_ertek` az aktuális; visszaállásnál a rekord törlődik, így a jelölés nem tűnik el a következő szinkron után (v12) |
 | `uzenetek` | e-Ügyintézés üzenetek + csatolmány hivatkozás | Csak az új üzenetek kerülnek be; a `posta_id` a postalada-elem azonosítója — ezzel kérhető le a **teljes szöveg** a részletes API-válaszból; az `olvasott` (0/1) a **helyi** olvasott/olvasatlan állapot (a szinkron a már mentett üzenetet nem írja felül, a KRÉTA-ba nem írunk vissza). A korábbi üzenetek **olvasottként** indulnak, hogy ne jelenjen meg minden régi üzenet olvasatlanként |
 | `hianyzasok` | Hiányzások és késések (dátum, órasorszám, tantárgy, téma, típus, igazolt, igazolás típusa) | ISO dátum; a rekordot a **dátum + órasorszám** azonosítja; késést a `perc` és/vagy a típus neve jelöli |
 | `igazolasok` | Igazolások érvényességi intervalluma + típus + megjegyzés | A hónaphoz a metsző igazolások tartoznak |
