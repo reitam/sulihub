@@ -39,7 +39,7 @@ def get_db_connection():
 # → minden oldal 500-as hibát adott. Ezért a hiányzó sémát itt pótoljuk.
 SCRAPER_TABLES = ("esemenyek", "uzenetek", "orarend", "hianyzasok", "igazolasok")
 APP_OWN_TABLES = ("kifizetesek", "sync_runs", "app_meta", "kommentek")
-SCHEMA_VERSION = 10
+SCHEMA_VERSION = 11
 CORE_TABLES = SCRAPER_TABLES + APP_OWN_TABLES
 _schema_lock = threading.Lock()
 _schema_bootstrapping = False
@@ -242,6 +242,17 @@ def _migracio_10(conn):
     ensure_schema(conn)
 
 
+def _migracio_11(conn):
+    """v11: órarendváltozás-figyelés (Kaneo #132) — idempotens.
+
+    Az `orarend` tábla megkapja a stabil KRÉTA `Uid`-ot (`kreta_id`), az
+    állapotot (`allapot`), a helyettes tanárt (`helyettes`) és az órasorszámot;
+    létrejön az `orarend_valtozas` tábla a napi flapping-szűréssel.
+    """
+    import kreta_orarend_valtozas
+    kreta_orarend_valtozas.ensure_schema(conn)
+
+
 # Verziózott migrációs lánc (Kaneo #91). A meglévő oszlop-hozzáadásokat az
 # idempotens init_db_extensions végzi (base séma), az új változások ide jönnek.
 MIGRATIONS = [
@@ -252,6 +263,7 @@ MIGRATIONS = [
     (8, _migracio_8),
     (9, _migracio_9),
     (10, _migracio_10),
+    (11, _migracio_11),
 ]
 
 
@@ -753,7 +765,7 @@ def init_db_extensions():
                 print("[Adatbázis séma frissítve]: 'olvasott' oszlop hozzáadva az 'uzenetek' táblához"
                       " (a meglévő üzenetek olvasottként indulnak).")
 
-            # Órarend tábla
+            # Órarend tábla (a v11 migráció a hiányzó oszlopokat is pótolja)
             cursor.execute("""
                 CREATE TABLE IF NOT EXISTS orarend (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -761,9 +773,13 @@ def init_db_extensions():
                     kezdo_idopont TEXT,
                     zaro_idopont TEXT,
                     nap TEXT,
+                    ora_szam INTEGER,
                     tantargy TEXT,
                     tanar TEXT,
-                    terem TEXT
+                    terem TEXT,
+                    allapot TEXT,
+                    helyettes TEXT,
+                    kreta_id TEXT
                 )
             """)
 

@@ -76,7 +76,9 @@ a saját szerveren maradnak.
 - **Esti összefoglaló (KRÉ-8):** minden nap a beállított idő után (alap **19:30**)
  **gyermekenként egy üzenet** a nap eseményeivel — jegyek súlyozással, ma feladott
  házik, ma bejelentett dolgozatok, feljegyzések, hiányzások, igazolások, üzenetek —,
- valamint a **holnap esedékes** házik/dolgozatok. Órarend nincs benne; eseménytelen
+ valamint a **holnap esedékes** házik/dolgozatok. A teljes órarend nincs benne, de a
+  **napi órarendi változások** (terem/tanár/helyettesítés/elmaradás) egyetlen
+  összevont sorban igen; eseménytelen
  napon is jön rövid üzenet — **kivéve hétvégén/tanítási szüneten**,
  ahol üres napon nem megy üzenet (a `SYNC_SZUNET` intervallumai, a kiegészítő
  `DIGEST.SZUNET_NAPOK` és az órarendi szünet-sorok alapján; valódi esemény esetén
@@ -94,6 +96,9 @@ a saját szerveren maradnak.
 - Tantárgy szerinti színkódolás, egész napos események külön sávban.
 - A szinkron **4 hétre előre** kéri le az órarendet (aktuális hét + 3), a **múltbeli
  órákat megőrzi** — csak az aktuális ablak cserélődik.
+- **Órarendváltozás-figyelés:** a csere előtti diff terem-, tanár-, helyettesítés-
+  és elmaradás-változást rögzít (a tantárgy/téma változása nem), napi
+  flapping-szűréssel; az esti digest egy összevont sort mutat.
 
 ### 🧭 Áttekintés (dashboard)
 - Nyitó fül **6 kattintható csempével** (**következő házi feladatok** és **következő

@@ -17,6 +17,7 @@ from datetime import datetime, timedelta
 
 import kreta_api
 import kreta_api_sync
+import kreta_orarend_valtozas
 import kreta_sync
 import kreta_tanev
 from kreta_paths import CSATOLMANYOK_DIR as _PATHS_CSATOLMANYOK_DIR
@@ -322,6 +323,9 @@ def init_db():
 
     # A saját DB-be kerülés időpontja (#147): új oszlop + régi sorok backfillje.
     kreta_tanev.ensure_first_seen_schema(conn, log_fn=log)
+
+    # Órarendváltozás-figyelés (#132): az orarend új oszlopai + a tábla.
+    kreta_orarend_valtozas.ensure_schema(conn)
 
     conn.commit()
     conn.close()
@@ -1625,7 +1629,7 @@ def save_uzenet_to_db(diak_nev, felado, targy, idopont, szoveg, csatolmany_nev="
 # ==============================================================================
 # === ÓRAREND KINYERÉSI BLOKK (AKTUÁLIS ÉS KÖVETKEZŐ HÉT) ===
 # ==============================================================================
-def save_orarend_to_db(diak_nev, orarend_lista):
+def save_orarend_to_db(diak_nev, orarend_lista, now=None):
     """Elmenti a diák órarendi adatait; a **múltbeli** sorokat nem törli (Kaneo #122).
 
     A frissítés csak a most lekért időablakra érvényes: a lista legkorábbi
@@ -1633,11 +1637,19 @@ def save_orarend_to_db(diak_nev, orarend_lista):
     **Adatvédelem:** ha üres lista érkezik, de a diákhoz már van órarend, a
     törlést kihagyjuk (egy elhalt API/web-lista ne ürítse ki a naptárt).
 
-    Visszaad: `{"saved": int, "blocked": {"orarend": {"old", "new"}}}`.
+    A csere **előtt** diff készül (Kaneo #132): terem/tanár/helyettesítés/
+    elmaradás változás kerül az `orarend_valtozas` táblába, napi flapping-
+    szűréssel. A tantárgy/téma változása nem számít.
+
+    Visszaad: `{"saved": int, "changes": int,
+    "blocked": {"orarend": {"old", "new"}}}`.
     """
-    result = {"saved": 0, "blocked": {}}
+    result = {"saved": 0, "changes": 0, "blocked": {}}
     conn = sqlite3.connect(DB_FILE)
+    conn.row_factory = sqlite3.Row
     cursor = conn.cursor()
+    # A v11 migráció előtti DB-n is legyenek meg az oszlopok/tábla.
+    kreta_orarend_valtozas.ensure_schema(conn)
 
     def to_str(val):
         if val is None:
@@ -1646,43 +1658,8 @@ def save_orarend_to_db(diak_nev, orarend_lista):
             return str(val.get('_i') or val.get('d') or str(val))
         return str(val).strip()
 
-    old_count = cursor.execute(
-        "SELECT COUNT(*) FROM orarend WHERE diak_nev = ?", (diak_nev,)
-    ).fetchone()[0]
-    if old_count > 0 and not orarend_lista:
-        result["blocked"]["orarend"] = {"old": old_count, "new": 0}
-        log(f"  [FIGYELEM] Órarend: üres lista érkezett a meglévő {old_count} sor helyett "
-            f"— a törlést kihagytam (adatvédelem).")
-        conn.close()
-        return result
-
-    # Csak az új ablak kezdetétől törlünk; a korábbi hetek megmaradnak.
-    kezdo_datumok = []
-    for ora in orarend_lista:
-        kezdo = to_str(ora.get('start') or ora.get('Kezdet'))
-        if len(kezdo) >= 10:
-            kezdo_datumok.append(kezdo[:10])
-    if kezdo_datumok:
-        ablak_kezdo = min(kezdo_datumok)
-        old_window = cursor.execute(
-            "SELECT COUNT(*) FROM orarend WHERE diak_nev = ?"
-            " AND substr(kezdo_idopont, 1, 10) >= ?", (diak_nev, ablak_kezdo)
-        ).fetchone()[0]
-        if old_window > 0 and _would_drop_too_much(old_window, len(orarend_lista)):
-            result["blocked"]["orarend"] = {"old": old_window, "new": len(orarend_lista)}
-            log(f"  [FIGYELEM] Órarend: {len(orarend_lista)} új sor a meglévő "
-                f"{old_window} helyett az ablakban — a cserét kihagytam "
-                f"(adatvédelem, küszöb: {sync_min_ratio():.2f}).")
-            conn.close()
-            return result
-        cursor.execute(
-            "DELETE FROM orarend WHERE diak_nev = ? AND substr(kezdo_idopont, 1, 10) >= ?",
-            (diak_nev, ablak_kezdo))
-    else:
-        # Nincs értelmezhető dátum — a biztonság kedvéért nem törlünk.
-        pass
-
-    for ora in orarend_lista:
+    def sor(ora):
+        """Egy bemeneti óra -> az `orarend` tábla normalizált sora."""
         kezdo = to_str(ora.get('start') or ora.get('Kezdet'))
         zaro = to_str(ora.get('end') or ora.get('Veg'))
         raw_title = to_str(ora.get('title') or ora.get('tantargyNev') or ora.get('Tantargy'))
@@ -1708,23 +1685,102 @@ def save_orarend_to_db(diak_nev, orarend_lista):
             except Exception:
                 pass
 
+        try:
+            ora_szam = int(ora.get('oraszam') or ora.get('Oraszam')
+                           or ora.get('ora_szam') or 0)
+        except (TypeError, ValueError):
+            ora_szam = 0
+        allapot = to_str(ora.get('allapot') or ora.get('Allapot'))
+        tipus = to_str(ora.get('tipus') or ora.get('Tipus'))
+        if allapot.casefold() == 'elmaradt' or tipus.casefold() == 'uresora':
+            allapot = 'Elmaradt'
+
+        return {
+            "diak_nev": diak_nev,
+            "kezdo_idopont": kezdo,
+            "zaro_idopont": zaro,
+            "nap": nap,
+            "ora_szam": ora_szam,
+            "tantargy": tantargy,
+            "tanar": tanar,
+            "terem": terem,
+            "allapot": allapot,
+            "helyettes": to_str(ora.get('helyettes') or ora.get('HelyettesTanarNeve')),
+            "kreta_id": to_str(ora.get('kreta_id') or ora.get('Uid')),
+        }
+
+    old_count = cursor.execute(
+        "SELECT COUNT(*) FROM orarend WHERE diak_nev = ?", (diak_nev,)
+    ).fetchone()[0]
+    if old_count > 0 and not orarend_lista:
+        result["blocked"]["orarend"] = {"old": old_count, "new": 0}
+        log(f"  [FIGYELEM] Órarend: üres lista érkezett a meglévő {old_count} sor helyett "
+            f"— a törlést kihagytam (adatvédelem).")
+        conn.close()
+        return result
+
+    # Csak az új ablak kezdetétől törlünk; a korábbi hetek megmaradnak.
+    kezdo_datumok = []
+    for ora in orarend_lista:
+        kezdo = to_str(ora.get('start') or ora.get('Kezdet'))
+        if len(kezdo) >= 10:
+            kezdo_datumok.append(kezdo[:10])
+    ablak_kezdo = min(kezdo_datumok) if kezdo_datumok else None
+    if ablak_kezdo:
+        old_window = cursor.execute(
+            "SELECT COUNT(*) FROM orarend WHERE diak_nev = ?"
+            " AND substr(kezdo_idopont, 1, 10) >= ?", (diak_nev, ablak_kezdo)
+        ).fetchone()[0]
+        if old_window > 0 and _would_drop_too_much(old_window, len(orarend_lista)):
+            result["blocked"]["orarend"] = {"old": old_window, "new": len(orarend_lista)}
+            log(f"  [FIGYELEM] Órarend: {len(orarend_lista)} új sor a meglévő "
+                f"{old_window} helyett az ablakban — a cserét kihagytam "
+                f"(adatvédelem, küszöb: {sync_min_ratio():.2f}).")
+            conn.close()
+            return result
+    else:
+        # Nincs értelmezhető dátum — a biztonság kedvéért nem törlünk.
+        pass
+
+    normalized = [sor(ora) for ora in orarend_lista]
+
+    if ablak_kezdo:
+        old_rows = [dict(r) for r in cursor.execute(
+            "SELECT * FROM orarend WHERE diak_nev = ?"
+            " AND substr(kezdo_idopont, 1, 10) >= ?", (diak_nev, ablak_kezdo)
+        ).fetchall()]
+        valtozasok = kreta_orarend_valtozas.diff_and_store(
+            conn, diak_nev, old_rows, normalized, now=now)
+        result["changes"] = len(valtozasok)
+        if valtozasok:
+            log(f"  [ÓRAREND] {len(valtozasok)} változás rögzítve.")
+        cursor.execute(
+            "DELETE FROM orarend WHERE diak_nev = ? AND substr(kezdo_idopont, 1, 10) >= ?",
+            (diak_nev, ablak_kezdo))
+
+    for ora in normalized:
         cursor.execute('''
-            INSERT INTO orarend 
-            (diak_nev, kezdo_idopont, zaro_idopont, nap, tantargy, tanar, terem)
-            VALUES (?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO orarend
+            (diak_nev, kezdo_idopont, zaro_idopont, nap, ora_szam, tantargy,
+             tanar, terem, allapot, helyettes, kreta_id)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ''', (
-            diak_nev,
-            kezdo,
-            zaro,
-            nap,
-            tantargy,
-            tanar,
-            terem
+            ora["diak_nev"],
+            ora["kezdo_idopont"],
+            ora["zaro_idopont"],
+            ora["nap"],
+            ora["ora_szam"],
+            ora["tantargy"],
+            ora["tanar"],
+            ora["terem"],
+            ora["allapot"],
+            ora["helyettes"],
+            ora["kreta_id"],
         ))
 
     conn.commit()
     conn.close()
-    result["saved"] = len(orarend_lista)
+    result["saved"] = len(normalized)
     return result
 
 SYNC_SOURCES = {}

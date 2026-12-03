@@ -807,6 +807,10 @@ def normalize_lesson(item: dict) -> dict:
     - tanóra: helyi `YYYY-MM-DDTHH:MM:SS` kezdet/vég, a tantárgy neve az
       osztály/csoport megnevezésével (`Történelem-6.A`, ahogy a webes naptár);
     - egész napos esemény (tanév rendje): kezdet = helyi dátum, vég = üres.
+
+    A `kreta_id` a KRÉTA stabil `Uid`-ja, az `allapot` a naplózás állapota
+    (`Elmaradt` = elmaradó óra), a `helyettes` a helyettes tanár neve — ezekből
+    készül az órarendváltozás-diff (Kaneo #132).
     """
     start_source = _text(item.get("KezdetIdopont") or item.get("Datum"))
     end_source = _text(item.get("VegIdopont"))
@@ -826,6 +830,15 @@ def normalize_lesson(item: dict) -> dict:
         start_text = start.strftime("%Y-%m-%dT%H:%M:%S") if start else start_source
         end_text = end.strftime("%Y-%m-%dT%H:%M:%S") if end else end_source
 
+    allapot = _text((item.get("Allapot") or {}).get("Nev"))
+    if allapot == "Elmaradt" or tipus == "UresOra":
+        allapot = "Elmaradt"
+
+    try:
+        oraszam = int(item.get("Oraszam") or 0)
+    except (TypeError, ValueError):
+        oraszam = 0
+
     return {
         "start": start_text,
         "end": end_text,
@@ -833,6 +846,10 @@ def normalize_lesson(item: dict) -> dict:
         "tanarNev": _text(item.get("TanarNeve")),
         "teremNev": _text(item.get("TeremNeve")),
         "allDay": all_day,
+        "oraszam": oraszam,
+        "kreta_id": _text(item.get("Uid")),
+        "allapot": allapot,
+        "helyettes": _text(item.get("HelyettesTanarNeve")),
     }
 
 

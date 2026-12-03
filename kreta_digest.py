@@ -18,6 +18,8 @@ import re
 import sqlite3
 from datetime import date, datetime, timedelta
 
+import kreta_orarend_valtozas
+
 # app_meta kulcsok
 DIGEST_SETTINGS_META = "digest_settings"
 DIGEST_SENT_PREFIX = "digest_sent:"          # digest_sent:<diák> -> 'YYYY-MM-DD' (napi jelölő)
@@ -189,7 +191,8 @@ def is_empty_day(adat: dict) -> bool:
     nap menne a digest, és a kihagyás sosem érvényesülne.
     """
     for key in ("jegyek", "hazi", "dolgozatok", "feljegyzesek", "hianyzasok",
-                "igazolasok", "uzenetek", "holnapi_hataridok"):
+                "igazolasok", "uzenetek", "holnapi_hataridok",
+                "orarend_valtozas"):
         if adat.get(key):
             return False
     return True
@@ -289,6 +292,7 @@ def collect_range(conn: sqlite3.Connection, diak_nev: str,
         "jegyek": [], "hazi": [], "dolgozatok": [], "feljegyzesek": [],
         "hianyzasok": [], "igazolasok": [], "uzenetek": [],
         "holnapi_hataridok": [], "olvasatlan_db": 0,
+        "orarend_valtozas": [],
         "kezdo": kezdo, "vege": vege,
     }
     holnap = vege + timedelta(days=1)
@@ -383,6 +387,12 @@ def collect_range(conn: sqlite3.Connection, diak_nev: str,
     except sqlite3.Error:
         pass
 
+    try:
+        adat["orarend_valtozas"] = kreta_orarend_valtozas.collect_changes(
+            conn, diak_nev, kezdo, vege)
+    except sqlite3.Error:
+        adat["orarend_valtozas"] = []
+
     adat["jegyek"].sort(key=lambda e: e["tantargy"].casefold())
     adat["hazi"].sort(key=lambda e: (e["hatarido"] or date.max, e["tantargy"].casefold()))
     adat["holnapi_hataridok"].sort(key=lambda e: (e["tipus"], e["tantargy"].casefold()))
@@ -411,6 +421,7 @@ def collect_since(conn: sqlite3.Connection, diak_nev: str, since) -> dict:
         "jegyek": [], "hazi": [], "dolgozatok": [], "feljegyzesek": [],
         "hianyzasok": [], "igazolasok": [], "uzenetek": [],
         "holnapi_hataridok": [], "olvasatlan_db": 0,
+        "orarend_valtozas": [],
         "kezdo": None, "vege": None,
     }
     stamp = _since_stamp(since)
@@ -474,6 +485,12 @@ def collect_since(conn: sqlite3.Connection, diak_nev: str, since) -> dict:
             })
     except sqlite3.Error:
         pass
+
+    try:
+        adat["orarend_valtozas"] = kreta_orarend_valtozas.collect_changes_since(
+            conn, diak_nev, since)
+    except sqlite3.Error:
+        adat["orarend_valtozas"] = []
 
     adat["jegyek"].sort(key=lambda e: e["tantargy"].casefold())
     adat["hazi"].sort(key=lambda e: (e["hatarido"] or date.max, e["tantargy"].casefold()))
@@ -593,6 +610,10 @@ def build_message(diak_nev: str, nap: date, adat: dict,
     sorok += _szekcio("📊 Jegyek", [_jegy_sor(e) for e in adat.get("jegyek") or []])
     sorok += _szekcio("📚 Házi feladat", [_hazi_sor(e) for e in adat.get("hazi") or []])
     sorok += _szekcio("📝 Dolgozatok", [_dolgozat_sor(e) for e in adat.get("dolgozatok") or []])
+    valtozas_sor = kreta_orarend_valtozas.format_line(
+        adat.get("orarend_valtozas") or [])
+    if valtozas_sor:
+        sorok += _szekcio("🕘 Órarend-változás", [valtozas_sor])
     sorok += _szekcio("📌 Feljegyzés", [_feljegyzes_sor(e) for e in adat.get("feljegyzesek") or []])
     sorok += _szekcio("🚫 Hiányzás", [_hianyzas_sor(e) for e in adat.get("hianyzasok") or []])
     sorok += _szekcio("📄 Igazolás", [_igazolas_sor(e) for e in adat.get("igazolasok") or []])

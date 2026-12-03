@@ -49,7 +49,7 @@ ARCHIVE_LOCK = threading.Lock()
 
 TABLES_WITH_TANEV = (
     "esemenyek", "uzenetek", "hianyzasok", "igazolasok", "kifizetesek",
-    "sync_runs", "tanevek", "tanulo_tanev_uid",
+    "sync_runs", "tanevek", "tanulo_tanev_uid", "orarend_valtozas",
 )
 TABLES = TABLES_WITH_TANEV + ("orarend", "sajat_orarend")
 
