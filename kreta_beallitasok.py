@@ -716,6 +716,19 @@ def backup_visszaallitas(nev: str, ki: str | None = None) -> list[str]:
     return []
 
 
+def topic_nev(ertek) -> str:
+    """Az ntfy-téma **neve** egységesen: a teljes URL-ből az utolsó szegmens.
+
+    A régi konvenció szerint a `NTFY_TOPIC` lehet teljes URL is
+    (`https://ntfy.sh/kreta-…`); a felület és az összehasonlítások a puszta
+    témanevet használják, a kiszolgáló külön beállítás (`NTFY_URL`).
+    """
+    t = str(ertek or "").strip()
+    if t.startswith("http://") or t.startswith("https://"):
+        return t.rstrip("/").rpartition("/")[2]
+    return t
+
+
 def _titkok_maszkolasa(obj):
     """A `password` mezők maszkolása a .bak megtekintőhöz (más kulcs marad)."""
     if isinstance(obj, dict):

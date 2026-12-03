@@ -92,6 +92,9 @@ def config_fiokok(be=True):
 
 
 print("1) Elsőbbség: env > felület > config > alapérték")
+ok(kb.topic_nev("https://ntfy.sh/kreta-abc") == "kreta-abc" and
+   kb.topic_nev("kreta-abc") == "kreta-abc",
+   "a téma URL és név formája egységesen névként jelenik meg")
 ok(kb.get("NTFY.TOPIC") == "config-tema", "a globális ntfy a configból él (örökölt)")
 ok("NTFY.TOPIC" not in kb.get_ertekek(),
    "a globális ntfy nem kerül a felületi értékek közé (env-only)")

@@ -332,7 +332,8 @@ def ertesitesek_page():
         "ertesitesek.html",
         felhasznalo=user,
         fiok_tema=(user.get("ntfy_topic") or "").strip(),
-        hiba_tema=((ntfy_error_topic() or (user.get("hiba_topic") or "").strip())
+        hiba_tema=((kreta_beallitasok.topic_nev(ntfy_error_topic()) or
+                    kreta_beallitasok.topic_nev(user.get("hiba_topic") or ""))
                    if user["szerep"] == "admin" else ""),
         hiba_tema_env=bool(ntfy_error_topic()),
         globalis_tema=_ntfy_target()[1] if ntfy_topic() else "",
