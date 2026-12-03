@@ -397,7 +397,9 @@ elszámolást készít. A jelenlegi tarifa (a `config.json`-ban szabadon állít
 | Felszerelés hiány | **−500 Ft** |
 
 - A feljegyzések **kulcsszó alapján** sorolódnak kategóriába (dicséret, megrovás, leckehiány,
- felszereléshiany) — a kulcsszavak a `config.json`-ban bővíthetők.
+ felszereléshiany) — a kulcsszavak a `config.json`-ban bővíthetők. A kulcsszó **szóhatárral**
+ illeszkedik, ezért az „intő” nem találja meg az „érintő” szót (pl. hírlevél/kérdőív
+ szövegében); a valódi „intő”, „megrovás”, „figyelmeztetés” továbbra is levon (Kaneo #188).
 - Havi bontás: jegyeloszlás, tanulmányi átlag, viselkedési mutatók, egyenleg.
 - A **tanulmányi átlag súlyozott**: a jegyek a KRÉTA súlyszázaléka szerint számítanak
  (Σ jegy×súly / Σ súly); a **0%-os súlyú** jegy nem számít bele. Ha egyetlen jegynek sincs
