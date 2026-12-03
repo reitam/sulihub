@@ -67,6 +67,14 @@ def api_beallitasok_put():
     })
 
 
+@bp.post("/api/beallitasok/overrides/torles")
+def api_overrides_torles():
+    """Minden felületi felülírás törlése (vissza a config.json értékeire)."""
+    darab = kreta_beallitasok.felulirasok_torlese(ki=_ki())
+    return jsonify({"status": "ok", "torolt": darab,
+                    "ertekek": kreta_beallitasok.get_ertekek()})
+
+
 @bp.post("/api/beallitasok/diakok")
 def api_diak_hozzaad():
     hibak = kreta_beallitasok.diak_ment(request.get_json(silent=True) or {}, ki=_ki())

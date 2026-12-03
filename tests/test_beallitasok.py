@@ -138,6 +138,18 @@ ok(not hibak and figyelmeztetesek and "átfed" in figyelmeztetesek[0],
 ok(len(kb.get("SYNC_SZUNET")) == 2, "az intervallumlista mentve")
 kb.visszaallitas("SYNC_SZUNET")
 
+print("\n2b) Teljes visszaállítás (minden felületi felülírás)")
+kb.mentes({"SCHEDULER.INTERVAL_MINUTES": 45, "SZUNET_AKTIV": False})
+kreta.set_meta("digest_settings", '{"enabled": false}')
+kreta.set_meta("orarend_szinek", '{"Teszt Elek": "#000000"}')
+darab = kb.felulirasok_torlese()
+ok(darab >= 2, f"a felülírások száma visszajön ({darab})")
+ok(kb.get_ertekek()["SCHEDULER.INTERVAL_MINUTES"]["forras"] == "config",
+   "a skalár felülírás törölve → config-érték")
+ok(kreta.get_meta("digest_settings", "") == "" and kreta.get_meta("orarend_szinek", "") == "",
+   "a digest- és szín-felülírás is törölve")
+ok(kb.get("SZUNET_AKTIV") is True, "a SZUNET_AKTIV visszaáll a configra")
+
 print("\n3) Azonnali hatás (restart nélkül)")
 ok(kreta.scheduler_config()["enabled"] is False, "kiindulás: ütemező ki")
 kb.mentes({"SCHEDULER.ENABLED": True, "SCHEDULER.INTERVAL_MINUTES": 30,
@@ -292,6 +304,18 @@ ok(res.status_code == 200 and
 ok(kreta.load_config()["REWARDS"]["jegy_5"] == 750, "az érték a config-fogyasztóknál is él")
 naplo = (work / "sync.log").read_text(encoding="utf-8")
 ok("[Beállítások] [admin]" in naplo, "az audit-sor tartalmazza, ki mentett")
+
+res = client.post("/api/beallitasok/overrides/torles")
+adat_reset = res.get_json() or {}
+ok(res.status_code == 200 and
+   adat_reset.get("ertekek", {}).get("REWARDS.jegy_5", {}).get("forras") == "config",
+   "a teljes felülírás-törlés után a config értéke él")
+ok(kreta.load_config()["REWARDS"]["jegy_5"] == 500, "a config értéke visszaállt (500)")
+client.put("/api/digest/settings", json={"enabled": False})
+res = client.put("/api/digest/settings", json={"reset": True})
+ok(res.status_code == 200 and
+   (res.get_json() or {}).get("settings", {}).get("enabled") is True,
+   "a digest „reset” a config értékére áll vissza")
 
 res = client.put("/api/beallitasok", json={"ertekek": {"SCHEDULER.START_HOUR": 99}})
 ok(res.status_code == 400 and "errors" in (res.get_json() or {}),

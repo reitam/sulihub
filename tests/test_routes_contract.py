@@ -96,6 +96,7 @@ EXPECTED_RULES = [
     ("/beallitasok", ["GET"]),
     ("/api/beallitasok", ["GET"]),
     ("/api/beallitasok", ["PUT"]),
+    ("/api/beallitasok/overrides/torles", ["POST"]),
     ("/api/beallitasok/diakok", ["POST"]),
     ("/api/beallitasok/diakok/<nev>", ["DELETE"]),
     ("/api/beallitasok/diakok/<nev>", ["PUT"]),

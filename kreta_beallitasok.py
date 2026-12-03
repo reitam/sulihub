@@ -29,6 +29,7 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 
 import kreta_db
+import kreta_digest
 from kreta_db import get_db_connection, get_meta, set_meta, scheduler_state
 from kreta_paths import CONFIG_FILE, DATA_DIR, DB_FILE, LOG_FILE
 from kreta_settings import (
@@ -350,6 +351,24 @@ def mentes(ertekek: dict, torles=(), ki: str | None = None):
 def visszaallitas(path: str, ki: str | None = None):
     """Egy beállítás visszaállítása a config/alapértékre (felülírás törlése)."""
     return mentes({}, torles=[path], ki=ki)
+
+
+def felulirasok_torlese(ki: str | None = None) -> int:
+    """Az **összes** felületi felülírás törlése (vissza a config/alapértékre).
+
+    Az `beallitas_overrides` mellett a régebbi felületi tárolókat is törli
+    (`digest_settings`, `orarend_szinek`). Visszaadja a törölt skalár
+    felülírások számát. A `.bak` visszaállítás ezt NEM érinti: a felülírások
+    külön élnek (app_meta), ezért itt kell törölni őket.
+    """
+    overrides = get_overrides()
+    darab = len(overrides)
+    set_meta(OVERRIDES_META, "{}")
+    set_meta(kreta_digest.DIGEST_SETTINGS_META, "")
+    set_meta("orarend_szinek", "")
+    invalidate_overrides()
+    _audit(f"minden felületi felülírás törölve ({darab} db + digest/színek)", ki=ki)
+    return darab
 
 
 # ── Diákok (STUDENTS → config.json, atomikus írás) ──────────────────────────

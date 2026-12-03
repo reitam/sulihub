@@ -250,6 +250,12 @@ fogyasztás miatt a `load_config()` minden hívásnál érvényesíti a felülí
 (így az ütemező, a szünetek, a jutalmak és a naptár restart nélkül követi), az
 `NTFY_*` értékeket pedig getterek olvassák (a korábbi importkori rögzítés helyett).
 
+**Visszaállítás:** mezőnként az „Alapértékre” link, vagy a Rendszer fülön a
+**„Minden felületi felülírás törlése”** (az `beallitas_overrides`, az esti
+összefoglaló `digest_settings` és az órarend-színek is). A `.bak` visszaállítás
+csak a `config.json`-t írja; a felületi felülírások ettől függetlenül élnek, ezért
+config-visszaállítás után is a felületi érték érvényesül, amíg nem törlöd.
+
 - **Tesztek:** `tests/test_beallitasok.py` (elsőbbség, validáció, diák-írás/`.bak`,
   visszaállítás, API és szerep-kapu, titok-védelem).
 

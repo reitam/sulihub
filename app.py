@@ -2230,6 +2230,10 @@ def api_digest_settings():
         })
 
     data = request.get_json(silent=True) or {}
+    if data.get("reset"):
+        set_meta(kreta_digest.DIGEST_SETTINGS_META, "")
+        _append_sync_log("[Digest] beállítások visszaállítva a configra")
+        return jsonify({"status": "ok", "settings": digest_settings()})
     settings, errors = kreta_digest.parse_settings(data, base=digest_settings())
     if errors:
         return jsonify({"status": "error", "errors": errors}), 400

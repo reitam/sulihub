@@ -244,6 +244,12 @@ diákokat a felület atomikusan a `config.json`-ba írja (`.bak` + audit a
 (lockout-védelem), a felület csak jelzi. Az oldal a Fiókokhoz hasonlóan csak
 adminnak, és csak bekapcsolt fiók-módban érhető el.
 
+A felületi felülírás **visszavonható**: a mező mellett az „Alapértékre” linkkel,
+vagy a Rendszer fülön egyszerre (**Minden felületi felülírás törlése** — az esti
+összefoglaló és az órarend-színek is). A `.bak` visszaállítás csak a config
+fájlt írja, a DB-s felülírásokat nem törli; azok továbbra is elsőbbséget élveznek,
+amíg külön nem törlöd őket.
+
 ### 📊 Iskolai események
 - DataTables táblázat: szűrés gyermek, típus, tantárgy, aktív/lejárt, dátumtartomány szerint;
  gyorsszűrők (mai, tárgyhavi, előző havi, aktív), szabad szöveges keresés. A **szűrőpanel

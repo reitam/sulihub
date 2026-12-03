@@ -303,6 +303,10 @@
                 <button class="btn btn-primary" type="button" data-ment="pane-ertesites">
                     <i class="fa-solid fa-floppy-disk me-1"></i>Értesítések mentése
                 </button>
+                <button class="btn btn-outline-secondary ms-2" type="button" id="digestResetBtn"
+                        title="Az esti összefoglaló a config.json értékeire áll vissza">
+                    <i class="fa-solid fa-rotate-left me-1"></i>Esti összefoglaló: alapértékre
+                </button>
             </div>
         </div>
 
@@ -432,6 +436,10 @@
                 </button>
                 <button class="btn btn-sm btn-outline-secondary" type="button" id="configMegtekintesBtn">
                     <i class="fa-solid fa-eye me-1"></i>Jelenlegi config megtekintése
+                </button>
+                <button class="btn btn-sm btn-outline-danger" type="button" id="overridesTorlesBtn"
+                        title="A felületen mentett felülírások törlése; a config.json / alapértékek lépnek életbe">
+                    <i class="fa-solid fa-rotate-left me-1"></i>Minden felületi felülírás törlése
                 </button>
                 <span class="text-muted small align-self-center">
                     A letöltött fájl a KRÉTA-jelszavakat is tartalmazza — csak biztonságos gépen tárold.
@@ -1078,6 +1086,46 @@
         });
         $('configMegtekintesBtn').addEventListener('click', function () {
             tartalomMegnyit('config.json (jelenlegi)', '/api/beallitasok/config/tartalom');
+        });
+        $('overridesTorlesBtn').addEventListener('click', async function () {
+            if (!window.confirm('Minden felületi beállítás-felülírás törlődik (az esti összefoglaló és az órarend-színek is), és a config.json / alapértékek lépnek életbe. Folytatod?')) return;
+            try {
+                const res = await fetch('/api/beallitasok/overrides/torles', {
+                    method: 'POST', credentials: 'same-origin',
+                });
+                const adat = await res.json().catch(() => ({}));
+                if (!res.ok) return hiba((adat.errors || [adat.error || ('HTTP ' + res.status)]).join(' '));
+                kitolt(adat.ertekek);
+                szunetekBetolt((adat.ertekek['SYNC_SZUNET'] || {}).ertek);
+                const d = await (await fetch('/api/digest/settings', {credentials: 'same-origin'})).json().catch(() => ({}));
+                const ds = d.settings || {};
+                $('digestEnabled').checked = !!ds.enabled;
+                $('digestTime').value = ds.time || '19:30';
+                $('digestNames').checked = ds.include_names !== false;
+                siker(adat.torolt ? (adat.torolt + ' felülírás törölve; a config.json értékei élnek.') : 'A felületi felülírások törölve; a config.json értékei élnek.');
+            } catch (e) {
+                hiba('Hálózati hiba: ' + e.message);
+            }
+        });
+        $('digestResetBtn').addEventListener('click', async function () {
+            if (!window.confirm('Az esti összefoglaló beállításai visszaállnak a config.json értékeire. Folytatod?')) return;
+            try {
+                const res = await fetch('/api/digest/settings', {
+                    method: 'PUT',
+                    headers: {'Content-Type': 'application/json'},
+                    credentials: 'same-origin',
+                    body: JSON.stringify({reset: true}),
+                });
+                const adat = await res.json().catch(() => ({}));
+                if (!res.ok) return hiba((adat.errors || [adat.error || ('HTTP ' + res.status)]).join(' '));
+                const d = adat.settings || {};
+                $('digestEnabled').checked = !!d.enabled;
+                $('digestTime').value = d.time || '19:30';
+                $('digestNames').checked = d.include_names !== false;
+                siker('Az esti összefoglaló a config.json értékeire állt vissza.');
+            } catch (e) {
+                hiba('Hálózati hiba: ' + e.message);
+            }
         });
 
         betolt();
