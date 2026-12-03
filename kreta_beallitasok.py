@@ -193,16 +193,29 @@ def get_ertekek() -> dict:
     """A felületnek: minden beállítás + honnan jön az érték.
 
     Az `ENV_ONLY` (globális ntfy) kulcsok **nem** kerülnek a válaszba: azokat a
-    felület nem szerkeszti, a szerver `.env`-je adja.
+    felület nem szerkeszti, a szerver `.env`-je adja. Minden elemnél ott van a
+    **config.json szerinti érték** is (`config`, `config_van`) és a beépített
+    alapérték (`alap`), hogy a felület a textbox alatt meg tudja mutatni.
     """
     cfg = load_config()
+    try:
+        nyers = _config_nyers()
+    except (OSError, ValueError):
+        nyers = {}
     overrides = get_overrides()
     out = {}
     for path in SPEC:
         if path in ENV_ONLY:
             continue
         ertek, forras = _ertek_es_forras(path, cfg, overrides)
-        out[path] = {"ertek": ertek, "forras": forras}
+        cfg_ertek = _cfg_ertek(nyers, path, _MISSING)
+        out[path] = {
+            "ertek": ertek,
+            "forras": forras,
+            "config": None if cfg_ertek is _MISSING else cfg_ertek,
+            "config_van": cfg_ertek is not _MISSING,
+            "alap": SPEC[path][1],
+        }
     return out
 
 

@@ -252,6 +252,10 @@ vagy a Rendszer fülön egyszerre (**Minden felületi felülírás törlése** �
 fájlt írja, a DB-s felülírásokat nem törli; azok továbbra is elsőbbséget élveznek,
 amíg külön nem törlöd őket.
 
+Minden mező alatt látszik a **`config.json` szerinti érték** (vagy ha nincs ott,
+a beépített alapérték), és mentéskor **csak a ténylegesen módosított mező** kerül
+felülírásba — a többi a config-értéken marad.
+
 ### 📊 Iskolai események
 - DataTables táblázat: szűrés gyermek, típus, tantárgy, aktív/lejárt, dátumtartomány szerint;
  gyorsszűrők (mai, tárgyhavi, előző havi, aktív), szabad szöveges keresés. A **szűrőpanel

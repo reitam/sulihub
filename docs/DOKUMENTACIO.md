@@ -260,6 +260,10 @@ fogyasztás miatt a `load_config()` minden hívásnál érvényesíti a felülí
 csak a `config.json`-t írja; a felületi felülírások ettől függetlenül élnek, ezért
 config-visszaállítás után is a felületi érték érvényesül, amíg nem törlöd.
 
+Minden mező alatt látszik a **`config.json` szerinti érték** (vagy a beépített
+alapérték), és mentéskor **csak a ténylegesen módosított mező** kerül
+felülírásba; a többi a config-értéken marad.
+
 - **Tesztek:** `tests/test_beallitasok.py` (elsőbbség, validáció, diák-írás/`.bak`,
   visszaállítás, API és szerep-kapu, titok-védelem).
 

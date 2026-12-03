@@ -95,6 +95,9 @@ print("1) Elsőbbség: env > felület > config > alapérték")
 ok(kb.topic_nev("https://ntfy.sh/kreta-abc") == "kreta-abc" and
    kb.topic_nev("kreta-abc") == "kreta-abc",
    "a téma URL és név formája egységesen névként jelenik meg")
+info = kb.get_ertekek().get("SCHEDULER.INTERVAL_MINUTES") or {}
+ok(info.get("config") == 180 and info.get("config_van") is True and info.get("alap") == 180,
+   f"a config.json szerinti érték is a válaszban van: {info}")
 ok(kb.get("NTFY.TOPIC") == "config-tema", "a globális ntfy a configból él (örökölt)")
 ok("NTFY.TOPIC" not in kb.get_ertekek(),
    "a globális ntfy nem kerül a felületi értékek közé (env-only)")
@@ -106,6 +109,9 @@ hibak, _ = kb.mentes({"SCHEDULER.INTERVAL_MINUTES": 60})
 ok(not hibak, f"felületi mentés sikerült ({hibak})")
 ok(kb.get("SCHEDULER.INTERVAL_MINUTES") == 60, "a felületi érték érvényesül")
 ok(kb.get_ertekek()["SCHEDULER.INTERVAL_MINUTES"]["forras"] == "ui", "a forrás: ui")
+info = kb.get_ertekek()["SCHEDULER.INTERVAL_MINUTES"]
+ok(info["ertek"] == 60 and info["config"] == 180,
+   "a felülírás mellett a config.json szerinti érték is látszik (180)")
 
 hibak, _ = kb.mentes({"NTFY.TOPIC": "ui-tema"})
 ok(hibak and "környezeti" in hibak[0],

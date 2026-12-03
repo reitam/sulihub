@@ -19,6 +19,7 @@
     .beall-mezo { margin-bottom: 1rem; }
     .beall-mezo > label, .beall-mezo > .form-label { font-weight: 600; font-size: .875rem; }
     .forras-jel { font-size: .74rem; }
+    .forras-cfg { font-size: .74rem; }
     .nav-tabs .nav-link { font-weight: 600; }
     .szunet-sor input[type="date"], .szunet-sor input[type="time"] { min-width: 130px; }
     .tab-pane { background: #fff; border: 1px solid #e3ebf7; border-top: 0; border-radius: 0 0 14px 14px; }
@@ -581,6 +582,7 @@
     let bakModal = null;
     let bakNev = null;
     let bakUrl = '';
+    let SZUNET_KEZDO = '[]';
 
     const FORRAS_SZOVEG = {
         ui: ['felületi beállítás', 'text-bg-primary'],
@@ -618,15 +620,27 @@
     }
 
     // ── Általános mezők (data-path) ──────────────────────────────────────
+    function ertekSzoveg(v) {
+        if (v === null || v === undefined || v === '') return '–';
+        if (typeof v === 'boolean') return v ? 'be' : 'ki';
+        if (Array.isArray(v)) {
+            if (v.length && typeof v[0] === 'object') return v.length + ' intervallum';
+            return v.length ? v.join(', ') : '–';
+        }
+        return String(v);
+    }
+
     function forrasJel(mezo, info, path) {
         const regi = mezo.querySelector('.forras-jel');
         if (regi) regi.remove();
+        const regiCfg = mezo.querySelector('.forras-cfg');
+        if (regiCfg) regiCfg.remove();
         const korabbiReset = mezo.querySelector('.forras-reset');
         if (korabbiReset) korabbiReset.remove();
         if (!info) return;
         const [szoveg, osztaly] = FORRAS_SZOVEG[info.forras] || FORRAS_SZOVEG.default;
         const jel = document.createElement('div');
-        jel.className = 'forras-jel mt-1 d-flex align-items-center gap-2';
+        jel.className = 'forras-jel mt-1 d-flex align-items-center gap-2 flex-wrap';
         const badge = document.createElement('span');
         badge.className = 'badge ' + (info.forras === 'config' || info.forras === 'default'
             ? 'text-bg-light border' : osztaly);
@@ -641,10 +655,29 @@
             jel.appendChild(gomb);
         }
         mezo.appendChild(jel);
+        // A config.json szerinti alapérték (a felülírás "alatti" érték) láthatóan.
+        const cfg = document.createElement('div');
+        cfg.className = 'forras-cfg small text-muted mt-1';
+        cfg.textContent = 'config.json: ' + (info.config_van
+            ? ertekSzoveg(info.config)
+            : 'nincs megadva (alapérték: ' + ertekSzoveg(info.alap) + ')');
+        cfg.dataset.forrasCfg = path;
+        mezo.appendChild(cfg);
     }
 
     function mezoDoboz(input) {
         return input.closest('.beall-mezo') || input.closest('.form-check') || input.parentElement;
+    }
+
+    function inputErtek(input) {
+        if (input.type === 'checkbox') return input.checked;
+        if (input.dataset.tipus === 'lista') {
+            return input.value.split('\n').map((s) => s.trim()).filter(Boolean);
+        }
+        if (input.type === 'number') {
+            return input.value === '' ? null : Number(input.value);
+        }
+        return input.value.trim();
     }
 
     function kitolt(ertekek) {
@@ -663,6 +696,8 @@
                 input.value = info.ertek == null ? '' : info.ertek;
             }
             input.disabled = info.forras === 'env';
+            // A mentéshez viszonyítási alap: csak a tényleg módosított mező megy felülírásba.
+            input.dataset.kezdo = JSON.stringify(inputErtek(input));
             forrasJel(doboz, info, path);
         });
     }
@@ -673,15 +708,9 @@
         pane.querySelectorAll('[data-path]').forEach((input) => {
             if (input.disabled) return;
             const path = input.dataset.path;
-            if (input.type === 'checkbox') {
-                ertekek[path] = input.checked;
-            } else if (input.dataset.tipus === 'lista') {
-                ertekek[path] = input.value.split('\n').map((s) => s.trim()).filter(Boolean);
-            } else if (input.type === 'number') {
-                ertekek[path] = input.value === '' ? null : Number(input.value);
-            } else {
-                ertekek[path] = input.value.trim();
-            }
+            const uj = inputErtek(input);
+            if (JSON.stringify(uj) === input.dataset.kezdo) return; // változatlan
+            ertekek[path] = uj;
         });
         return ertekek;
     }
@@ -712,6 +741,7 @@
         tabla.innerHTML = '';
         (lista || []).forEach((s) => tabla.appendChild(szunetSor(s)));
         if (!tabla.children.length) szunetSor({});
+        SZUNET_KEZDO = JSON.stringify(szunetekGyujt());
     }
 
     function szunetekGyujt() {
@@ -924,7 +954,12 @@
         figyelmeztetes([]);
         let ertekek = gyujt(paneId);
         if (paneId === 'pane-szinkron') {
-            ertekek['SYNC_SZUNET'] = szunetekGyujt();
+            const szunet = szunetekGyujt();
+            if (JSON.stringify(szunet) !== SZUNET_KEZDO) ertekek['SYNC_SZUNET'] = szunet;
+        }
+        if (!Object.keys(ertekek).length) {
+            siker('Nincs változás.');
+            return;
         }
         try {
             const res = await fetch('/api/beallitasok', {

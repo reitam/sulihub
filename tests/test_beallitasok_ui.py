@@ -174,6 +174,27 @@ try:
             page.wait_for_timeout(900)
             ok(not page.is_checked("#schedEnabled"), "az „Alapértékre” visszaállít")
 
+        print("\n3b) Jutalmak: csak a módosított mező lesz felülírás")
+        page.click("#tab-jutalmak-gomb")
+        page.wait_for_timeout(400)
+        def mezo_szoveg(id_):
+            return page.evaluate(
+                "(id) => { const e = document.getElementById(id);"
+                " return e ? e.closest('.beall-mezo').innerText : ''; }", id_)
+        ok("config.json: 500" in mezo_szoveg("rwJegy5"),
+           "a jegy 5 config-értéke a mező alatt látszik")
+        ok("nincs megadva" in mezo_szoveg("rwJegy4"),
+           "a configban hiányzó kulcsnál az alapérték látszik")
+        page.fill("#rwJegy5", "600")
+        page.click("[data-ment='pane-jutalmak']")
+        page.wait_for_timeout(900)
+        ok("felületi beállítás" in mezo_szoveg("rwJegy5"),
+           "a módosított mező felületi felülírás lesz")
+        ok("felületi beállítás" not in mezo_szoveg("rwJegy4"),
+           "a többi mező nem lesz felülírás (csak a módosított)")
+        ok("config.json: 500" in mezo_szoveg("rwJegy5"),
+           "a felülírás alatt is látszik a config-érték")
+
         print("\n4) Értesítések és Rendszer fül")
         page.click("#tab-ertesites-gomb")
         page.wait_for_timeout(400)
