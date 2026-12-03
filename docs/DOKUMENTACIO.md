@@ -2,8 +2,8 @@
 
 | | |
 |---|---|
-| **Dokumentum verziója** | 1.38 |
-| **A rendszer verziója** | v2.15.0 |
+| **Dokumentum verziója** | 1.39 |
+| **A rendszer verziója** | v2.15.1 |
 | **Utolsó frissítés** | 2026-12-03 |
 
 ---
@@ -467,7 +467,7 @@ elszámolást készít. A jelenlegi tarifa (a `config.json`-ban szabadon állít
 a megjegyzés és a **szín** (a gyermek alap színétől eltérő, alapból lila), valamint az
 érvényesség: **teljes tanév**, **aktuális hét** vagy **egyedi időszak**. A tétel
 **sorozatként** tárolódik, ezért a naptárban hetente megjelenik; a KRÉTA-szinkron nem
-törli. A naptárban a tételre koppintva **módosítható** (a teljes sorozat adatai),
+törli. A **Ma fül nap- és heti nézetében** is látszik („Saját” badge-dzsel). A naptárban a tételre koppintva **módosítható** (a teljes sorozat adatai),
 **csak az adott alkalom törölhető** (kivétel) vagy a **teljes sorozat törölhető**.
 
 **Naptárbejegyzés (Feladatok naptár + Üzenetek):** házi feladat / számonkérés
