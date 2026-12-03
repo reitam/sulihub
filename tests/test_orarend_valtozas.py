@@ -344,6 +344,23 @@ ok(ev is not None and "orarend-elmarad" in (ev.get("classNames") or []),
 ok(ev is not None and ev.get("backgroundColor") == "#6c757d",
    f"az elmaradó óra szürke hátteret kap: {ev.get('backgroundColor') if ev else None}")
 
+print("\n9) Ma fül API: a napi és heti nézet is megkapja a változást")
+res = client.get("/api/ma", query_string={"diak": "Digest Diák",
+                                          "datum": "2026-12-04"})
+ok(res.status_code == 200, f"a Ma API válaszol ({res.status_code})")
+ma_orak = (res.get_json() or {}).get("orak") or []
+ora8 = next((o for o in ma_orak if o.get("tantargy") == "Tantárgy 8"), None)
+ok(ora8 is not None, "a Digest Diák órája megvan a Ma nézetben")
+ok(ora8 and len(ora8.get("valtozasok") or []) == 2,
+   f"a Ma nézet megkapja a két változást: {ora8.get('valtozasok') if ora8 else None}")
+
+res = client.get("/api/ma", query_string={"diak": "API Elmarad",
+                                          "datum": "2026-12-04"})
+ma_orak = (res.get_json() or {}).get("orak") or []
+elmarado = next((o for o in ma_orak if o.get("tantargy") == "Tantárgy 8"), None)
+ok(elmarado is not None and elmarado.get("elmarad") is True,
+   f"a Ma nézet elmaradásként jelöli: {elmarado}")
+
 shutil.rmtree(work, ignore_errors=True)
 print("\nKÉSZ" if not _hibak else f"\nKÉSZ — {len(_hibak)} HIBA")
 sys.exit(1 if _hibak else 0)

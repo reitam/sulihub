@@ -14,6 +14,7 @@ from datetime import date, datetime, timedelta
 from flask import jsonify, request
 from kreta_felhasznalok import diak_szuro
 
+import kreta_orarend_valtozas
 import kreta_tanev
 from kreta_db import get_db_connection, get_meta, set_meta
 from kreta_paths import DB_FILE
@@ -421,10 +422,15 @@ def _trend_szamitas(honap_atlagok):
 # === „Ma” nézet (Kaneo #9) ===================================================
 # ==============================================================================
 def _ma_orak(cursor, datum, diak):
-    """Egy nap órái a Ma fülhöz (az azonos nap+tantárgy duplikátumok nélkül)."""
+    """Egy nap órái a Ma fülhöz (az azonos nap+tantárgy+diák duplikátumok nélkül).
+
+    A változásjelöléshez (Kaneo #132) a stabil KRÉTA `Uid`-ot, az állapotot és
+    a helyettest is átadjuk; a tényleges jelölést az `api_ma` teszi rá.
+    """
     orak = []
     try:
-        query = ("SELECT diak_nev, kezdo_idopont, zaro_idopont, tantargy, tanar, terem"
+        query = ("SELECT id, diak_nev, kezdo_idopont, zaro_idopont, ora_szam,"
+                 " tantargy, tanar, terem, kreta_id, allapot, helyettes"
                  " FROM orarend WHERE substr(kezdo_idopont, 1, 10) = ?")
         params = [datum]
         if diak:
@@ -433,21 +439,55 @@ def _ma_orak(cursor, datum, diak):
         cursor.execute(query + " ORDER BY kezdo_idopont", params)
         latott = set()
         for row in cursor.fetchall():
-            kulcs = (str(row["kezdo_idopont"] or "")[11:16], row["tantargy"] or "")
+            kulcs = (row["diak_nev"] or "", str(row["kezdo_idopont"] or "")[11:16],
+                     row["tantargy"] or "")
             if kulcs in latott:
                 continue
             latott.add(kulcs)
             orak.append({
+                "id": row["id"],
                 "kezdes": str(row["kezdo_idopont"] or "")[11:16],
                 "vege": str(row["zaro_idopont"] or "")[11:16],
                 "tantargy": row["tantargy"] or "",
                 "tanar": row["tanar"] or "",
                 "terem": row["terem"] or "",
                 "diak_nev": row["diak_nev"] or "",
+                "kezdo_idopont": row["kezdo_idopont"] or "",
+                "ora_szam": row["ora_szam"] or 0,
+                "kreta_id": row["kreta_id"] or "",
+                "allapot": row["allapot"] or "",
+                "helyettes": row["helyettes"] or "",
             })
     except sqlite3.Error as exc:
         print(f"[Ma] órák: {exc}")
     return orak
+
+
+def _ma_valtozas_ra(orak, valt_by_key):
+    """A Ma fül óráira teszi a jelenleg is aktív változásjelölést (Kaneo #132)."""
+    for o in orak:
+        row = {
+            "kreta_id": o.get("kreta_id") or "",
+            "kezdo_idopont": o.get("kezdo_idopont") or "",
+            "tantargy": o.get("tantargy") or "",
+            "tanar": o.get("tanar") or "",
+            "terem": o.get("terem") or "",
+            "helyettes": o.get("helyettes") or "",
+            "allapot": o.get("allapot") or "",
+        }
+        kulcs = kreta_orarend_valtozas.kulcs_ertek(row)
+        vals = []
+        for ch in valt_by_key.get((o.get("diak_nev") or "", kulcs), []):
+            if not kreta_orarend_valtozas.valtozas_aktiv(row, ch):
+                continue
+            vals.append({
+                "tipus": ch.get("valtozas_tipus") or "",
+                "regi": ch.get("regi_ertek") or "",
+                "uj": ch.get("uj_ertek") or "",
+                "datum": ch.get("rogzites_nap") or "",
+            })
+        o["valtozasok"] = vals
+        o["elmarad"] = (o.get("allapot") or "").casefold() == "elmaradt"
 
 
 @bp.route("/api/ma")
@@ -481,9 +521,21 @@ def api_ma():
     conn = get_db_connection()
     cursor = conn.cursor()
 
+    try:
+        valtozasok = kreta_orarend_valtozas.legutobbi_valtozasok(
+            conn, diak=diak or None, tanev=kreta_tanev.current_tanev())
+    except sqlite3.Error:
+        valtozasok = []
+    valt_by_key = {}
+    for ch in valtozasok:
+        valt_by_key.setdefault(
+            (ch.get("diak_nev") or "", ch.get("kulcs") or ""), []).append(ch)
+
     # 1) Mai és holnapi órák (a szinkron két hetet is hozhat -> nap+tantárgy dedupe)
     valasz["orak"] = _ma_orak(cursor, datum, diak)
     valasz["holnapi_orak"] = _ma_orak(cursor, holnap.isoformat(), diak)
+    _ma_valtozas_ra(valasz["orak"], valt_by_key)
+    _ma_valtozas_ra(valasz["holnapi_orak"], valt_by_key)
 
     # 2) Ma/holnap esedékes házik és számonkérések (a kész jelzővel).
     # A részletek modálhoz a teljes eseménysor kell (leírás, tanár, dátum stb.).

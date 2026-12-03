@@ -3701,14 +3701,51 @@ $(document).ready(function() {
     }
 
     // Óra-sor a Ma fülhöz (ma és holnap).
+    function maValtozasBadge(o) {
+        if (o.elmarad) {
+            return '<span class="badge bg-danger ms-2">Elmarad</span>';
+        }
+        if (o.valtozasok && o.valtozasok.length) {
+            return '<span class="badge bg-warning text-dark ms-2">⚠ Változott</span>';
+        }
+        return '';
+    }
+
+    function maValtozasSzoveg(v) {
+        const datum = v.datum ? ` (${fmtIsoToHu(v.datum)})` : '';
+        if (v.tipus === 'terem') return `Terem: ${v.regi || '–'} → ${v.uj}${datum}`;
+        if (v.tipus === 'tanar') return `Tanár: ${v.regi || '–'} → ${v.uj}${datum}`;
+        if (v.tipus === 'helyettesites') {
+            return v.uj
+                ? `Helyettesítés: ${v.uj}${v.regi ? ` (${v.regi} helyett)` : ''}${datum}`
+                : `Helyettesítés vége${v.regi ? ` (${v.regi})` : ''}${datum}`;
+        }
+        if (v.tipus === 'elmarad') return `Elmarad${datum}`;
+        return '';
+    }
+
+    function maValtozasReszletek(o) {
+        return (o.valtozasok || []).map(maValtozasSzoveg)
+            .filter(Boolean)
+            .map(function(s) { return `<div class="small text-muted">${escapeHtml(s)}</div>`; })
+            .join('');
+    }
+
     function maOraSor(o, minden) {
         const nev = (minden && o.diak_nev)
             ? ` <span class="text-muted">${escapeHtml(o.diak_nev)}</span>` : '';
         const hely = [o.terem, o.tanar].filter(Boolean).join(' · ');
-        return `<div class="list-group-item py-1 px-2">
-            <span class="fw-bold me-2">${escapeHtml(o.kezdes)}–${escapeHtml(o.vege)}</span>
-            <span>${escapeHtml(o.tantargy)}</span>${nev}
-            ${hely ? '<span class="text-muted ms-2">' + escapeHtml(hely) + '</span>' : ''}
+        const tantargy = o.elmarad
+            ? `<span class="text-decoration-line-through text-muted">${escapeHtml(o.tantargy)}</span>`
+            : `<span>${escapeHtml(o.tantargy)}</span>`;
+        const badge = maValtozasBadge(o);
+        const reszletek = maValtozasReszletek(o);
+        return `<div class="list-group-item py-1 px-2${o.elmarad ? ' ma-elmarad' : ''}">
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+                <span class="fw-bold me-2">${escapeHtml(o.kezdes)}–${escapeHtml(o.vege)}</span>
+                ${tantargy}${badge}${nev}
+                ${hely ? '<span class="text-muted ms-2">' + escapeHtml(hely) + '</span>' : ''}
+            </div>${reszletek ? '<div class="ms-4">' + reszletek + '</div>' : ''}
         </div>`;
     }
 
@@ -3759,10 +3796,15 @@ $(document).ready(function() {
                         <div class="ma-het-blokk-cim"><i class="fa-solid fa-clock me-1"></i>Órák
                             <span class="badge bg-primary-subtle text-primary-emphasis ms-1">${orak.length}</span></div>
                         ${orak.map(function(o) {
-                            return `<div class="ma-het-ora">
+                            const badge = maValtozasBadge(o);
+                            const valtTxt = (o.valtozasok || []).map(maValtozasSzoveg)
+                                .filter(Boolean).join('; ');
+                            return `<div class="ma-het-ora${o.elmarad ? ' ma-het-elmarad' : ''}">
                                 <span class="ma-het-ido">${escapeHtml(o.kezdes)}</span>
-                                <span class="ma-het-tantargy">${escapeHtml(o.tantargy)}</span>
+                                <span class="ma-het-tantargy${o.elmarad ? ' text-decoration-line-through' : ''}">${escapeHtml(o.tantargy)}</span>
                                 ${o.terem ? `<span class="ma-het-terem">${escapeHtml(o.terem)}</span>` : ''}
+                                ${badge}
+                                ${valtTxt ? `<span class="ma-het-valtozas">${escapeHtml(valtTxt)}</span>` : ''}
                             </div>`;
                         }).join('')}
                     </div>` : '';
