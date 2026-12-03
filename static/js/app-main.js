@@ -1422,7 +1422,14 @@ $(document).ready(function() {
                 let html = `<tr><td class="fw-bold">${escapeHtml(t.tantargy)}</td>`;
                 honapok.forEach(function(h) {
                     let m = (t.honapok || {})[h];
-                    html += `<td class="text-center">${m && m.atlag !== null ? m.atlag : '-'}</td>`;
+                    if (m && m.atlag !== null && m.atlag !== undefined) {
+                        html += `<td class="text-center"><button type="button" class="atlag-reszlet"
+                            data-tantargy="${escapeHtml(t.tantargy)}" data-honap="${escapeHtml(h)}"
+                            title="A havi jegyek megtekintése"
+                            aria-label="${escapeHtml(t.tantargy)} ${escapeHtml(honapNev(h))} havi jegyek">${m.atlag}</button></td>`;
+                    } else {
+                        html += '<td class="text-center">-</td>';
+                    }
                 });
                 html += `<td class="text-center fw-bold text-primary">${t.osszes && t.osszes.atlag !== null ? t.osszes.atlag : '-'}</td>`;
                 html += `<td class="text-center">${trendCella(t)}</td>`;
@@ -1496,7 +1503,11 @@ $(document).ready(function() {
             let sorok = tantargyak.map(function(t) {
                 let m = (t.honapok || {})[h];
                 if (!m || m.atlag === null) return '';
-                return `<div class="d-flex justify-content-between border-top py-1">
+                return `<div class="d-flex justify-content-between border-top py-1 atlag-reszlet"
+                    role="button" tabindex="0"
+                    data-tantargy="${escapeHtml(t.tantargy)}" data-honap="${escapeHtml(h)}"
+                    title="A havi jegyek megtekintése"
+                    aria-label="${escapeHtml(t.tantargy)} ${escapeHtml(honapNev(h))} havi jegyek">
                     <span>${escapeHtml(t.tantargy)}</span>
                     <span class="text-nowrap"><strong>${m.atlag}</strong>
                     <span class="text-muted small">(${m.db})</span></span>
@@ -1516,6 +1527,67 @@ $(document).ready(function() {
             </div>`;
         }).join('');
         $mob.append(`<div class="accordion">${honapokHtml}</div>`);
+    }
+
+    function atlagReszletekMegnyit(tantargy, honap) {
+        if (!lastAtlagok) return;
+        const t = (lastAtlagok.tantargyak || []).find(function(x) {
+            return x.tantargy === tantargy;
+        });
+        const m = t && (t.honapok || {})[honap];
+        if (!m) return;
+        const jegyek = m.jegyek || [];
+        const adatok = jegyek.map(function(j) {
+            return {
+                datum: fmtIsoToHu(j.datum) || (j.datum || '-'),
+                jegy: j.ertek || (j.szam !== undefined && j.szam !== null ? j.szam : '-'),
+                suly: (j.suly === null || j.suly === undefined || j.suly === '')
+                    ? '-' : `${j.suly}%`,
+                mod: j.mod || '-',
+                tema: j.tema || '-',
+                tanar: j.tanar || '-',
+            };
+        });
+        const sorok = adatok.map(function(j) {
+            return `<tr>
+                <td class="text-nowrap">${escapeHtml(j.datum)}</td>
+                <td class="fw-bold">${escapeHtml(j.jegy)}</td>
+                <td class="text-end">${escapeHtml(j.suly)}</td>
+                <td>${escapeHtml(j.mod)}</td>
+                <td>${escapeHtml(j.tema)}</td>
+                <td>${escapeHtml(j.tanar)}</td>
+            </tr>`;
+        }).join('');
+        const mobilSorok = adatok.map(function(j) {
+            return `<div class="border-top py-2">
+                <div class="d-flex justify-content-between align-items-baseline gap-2">
+                    <span class="fw-bold">${escapeHtml(j.jegy)}</span>
+                    <span class="text-muted small text-nowrap">${escapeHtml(j.datum)}</span>
+                </div>
+                <div class="small text-muted">${escapeHtml(j.suly)} · ${escapeHtml(j.mod)}</div>
+                ${j.tema !== '-' ? `<div class="small">${escapeHtml(j.tema)}</div>` : ''}
+                <div class="small text-muted">${escapeHtml(j.tanar)}</div>
+            </div>`;
+        }).join('');
+        const fej = `<div class="d-flex justify-content-between align-items-center bg-light border rounded p-2 mb-2">
+            <span class="fw-bold">${escapeHtml(tantargy)}</span>
+            <span><strong class="fs-5 text-primary">${m.atlag !== null && m.atlag !== undefined ? m.atlag : '-'}</strong>
+            <span class="text-muted small ms-1">(${m.db || 0} jegy)</span></span>
+        </div>`;
+        const tabla = sorok
+            ? `<div class="table-responsive d-none d-md-block"><table class="table table-sm table-striped align-middle mb-0">
+                <thead class="table-light"><tr>
+                    <th>Dátum</th><th>Jegy</th><th class="text-end">Súly</th>
+                    <th>Mód</th><th>Téma</th><th>Tanár</th>
+                </tr></thead><tbody>${sorok}</tbody></table></div>`
+            : '';
+        const mobil = mobilSorok
+            ? `<div class="d-md-none">${mobilSorok}</div>`
+            : '<div class="text-muted small">Nincs megjeleníthető jegy.</div>';
+        $('#atlagReszletekTitle').text(`${tantargy} – ${honapNev(honap)}`);
+        $('#atlagReszletekBody').html(fej + tabla + mobil);
+        bootstrap.Modal.getOrCreateInstance(
+            document.getElementById('atlagReszletekModal')).show();
     }
 
     let lastKalkKontekszt = null;
@@ -1724,6 +1796,18 @@ $(document).ready(function() {
         $('#atlagNezetKapcsolo .btn').removeClass('active');
         $(this).addClass('active');
         if (lastAtlagok) renderMobilAtlagok(lastAtlagok);
+    });
+
+    // Havi átlag mögötti jegyek: kattintható cella/sor -> modal (Kaneo #177).
+    $('#atlagokTable, #atlagokMobil').on('click', '.atlag-reszlet', function(e) {
+        e.preventDefault();
+        atlagReszletekMegnyit($(this).data('tantargy'), $(this).data('honap'));
+    });
+    $('#atlagokMobil').on('keydown', '.atlag-reszlet', function(e) {
+        if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            atlagReszletekMegnyit($(this).data('tantargy'), $(this).data('honap'));
+        }
     });
 
     function loadRewardsData() {

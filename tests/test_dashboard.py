@@ -356,6 +356,20 @@ try:
         ok(any(s.startswith("Hónapok átlaga") for s in testek), "van havi teljes átlag lábléc")
         ok(any("4.67" in s for s in testek), f"a láblécben a teljes időszak átlaga: {testek[-1] if testek else ''}")
 
+        print("\n5a) Havi átlag mögötti jegyek (#177)")
+        cellak = page.locator("#atlagokTable .atlag-reszlet")
+        ok(cellak.count() > 0, f"vannak kattintható havi átlag cellák: {cellak.count()}")
+        cellak.first.click()
+        page.wait_for_timeout(500)
+        ok(page.is_visible("#atlagReszletekModal"), "a havi jegyek modal megnyílik")
+        modal_szoveg = " ".join(page.inner_text("#atlagReszletekBody").split())
+        ok("Dátum" in modal_szoveg and "Jegy" in modal_szoveg,
+           f"a modal fejléce tartalmazza a dátumot és a jegyet: {modal_szoveg[:120]}")
+        ok(any(x in modal_szoveg for x in ("Jeles(5)", "Jó(4)", "Közepes(3)")),
+           f"a havi jegy értéke is megjelenik: {modal_szoveg[:160]}")
+        page.click("#atlagReszletekModal .btn-secondary")
+        page.wait_for_timeout(300)
+
         print("\n5b) Kalkulátor: meglévő jegyek táblázata (#78) + több jegy/félévi cél (#101)")
         ok(page.input_value("#kalkTantargy") == "",
            "a tantárgy alapból nincs kiválasztva (üres a választó)")
@@ -433,6 +447,16 @@ try:
             "els => els.filter(e => e.offsetParent !== null).map(e => e.innerText.replace(/\\s+/g, ' ').trim())")
         ok(any("Matematika 3 (1)" in t for t in tantargy_szoveg),
            f"havi tantárgyi átlag: {tantargy_szoveg}")
+
+        print("\n5a-mobil) Havi átlag mögötti jegyek (#177)")
+        mp.locator("#atlagokMobil .atlag-reszlet").first.click()
+        mp.wait_for_timeout(500)
+        ok(mp.is_visible("#atlagReszletekModal"), "mobilon is megnyílik a havi jegyek modal")
+        mobil_modal = " ".join(mp.inner_text("#atlagReszletekBody").split())
+        ok(any(x in mobil_modal for x in ("Jeles(5)", "Jó(4)", "Közepes(3)")),
+           f"mobilon is látszik a jegy: {mobil_modal[:160]}")
+        mp.click("#atlagReszletekModal .btn-secondary")
+        mp.wait_for_timeout(300)
 
         # 2. nézet: tantárgy szerint (teljes időszak)
         mp.click('#atlagNezetKapcsolo .btn[data-nezet="tantargy"]')
