@@ -3702,6 +3702,11 @@ $(document).ready(function() {
 
     // Óra-sor a Ma fülhöz (ma és holnap).
     function maValtozasBadge(o) {
+        if (o.sajat) {
+            const szin = /^#[0-9a-fA-F]{6}$/.test(String(o.szin || '')) ? o.szin : '#6f42c1';
+            return `<span class="badge ms-2" style="background:${szin};color:#fff;"
+                    title="Saját rögzített óra">Saját</span>`;
+        }
         if (o.elmarad) {
             return '<span class="badge bg-danger ms-2">Elmarad</span>';
         }
