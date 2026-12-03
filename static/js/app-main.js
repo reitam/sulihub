@@ -1093,48 +1093,6 @@ $(document).ready(function() {
         });
     });
 
-    // ── Órarend színek (Kaneo #56) ────────────────────────────────────────
-    $('#btnOrarendSzinek').click(function() {
-        $('#szinekHiba').addClass('d-none').text('');
-        $.getJSON('/api/orarend_szinek', function(res) {
-            let box = $('#szinekLista').empty();
-            let diakok = res.diakok || [];
-            let szinek = res.szinek || {};
-            if (!diakok.length) {
-                box.append($('<div class="text-muted small">').text('Nincs megjeleníthető diák.'));
-            }
-            diakok.forEach(function(nev) {
-                let row = $('<div class="d-flex align-items-center justify-content-between gap-2 border rounded px-2 py-1">');
-                row.append($('<span class="small fw-bold">').text(nev));
-                row.append($('<input type="color" class="form-control form-control-color szin-input">')
-                    .attr('data-diak', nev)
-                    .val(szinek[nev] || '#0d6efd'));
-                box.append(row);
-            });
-            new bootstrap.Modal(document.getElementById('szinekModal')).show();
-        });
-    });
-
-    $('#btnSzinekMent').click(function() {
-        let szinek = {};
-        $('#szinekLista .szin-input').each(function() {
-            szinek[$(this).attr('data-diak')] = $(this).val();
-        });
-        $.ajax({
-            url: '/api/orarend_szinek',
-            type: 'PUT',
-            contentType: 'application/json',
-            data: JSON.stringify({ szinek: szinek })
-        }).done(function() {
-            let modal = bootstrap.Modal.getInstance(document.getElementById('szinekModal'));
-            if (modal) modal.hide();
-            if (orarendCalendar) orarendCalendar.refetchEvents();
-        }).fail(function(xhr) {
-            $('#szinekHiba').removeClass('d-none').text(
-                (xhr.responseJSON && xhr.responseJSON.message) || 'A mentés nem sikerült.');
-        });
-    });
-
     $('#esemenyekTable').on('click', '.btn-show-details', function(e) {
         e.stopPropagation();
         const id = Number($(this).data('id'));
@@ -4107,79 +4065,6 @@ $(document).ready(function() {
         }
     });
 
-    // ── Esti összefoglaló beállításai (KRÉ-8) ───────────────────────────────
-    function digestStatus(text, ok) {
-        $('#digestStatus')
-            .removeClass('text-danger text-success text-muted')
-            .addClass(ok === undefined ? 'text-muted' : (ok ? 'text-success' : 'text-danger'))
-            .text(text || '');
-    }
-
-    function digestRovid(iso) {
-        const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
-        return m ? `${m[2]}. ${m[3]}.` : '';
-    }
-
-    function loadDigestSettings() {
-        $.getJSON('/api/digest/settings', function(res) {
-            const s = (res && res.settings) || {};
-            $('#digestEnabled').prop('checked', s.enabled !== false);
-            $('#digestTime').val(s.time || '19:30');
-            $('#digestNames').prop('checked', s.include_names !== false);
-            $('#digestChannel').html(res && res.ntfy_configured
-                ? '<i class="fa-solid fa-circle-check text-success me-1"></i>ntfy csatorna beállítva.'
-                : '<i class="fa-solid fa-triangle-exclamation text-warning me-1"></i>' +
-                  'Nincs ntfy topic beállítva — az összefoglaló nem tud kimegni.');
-            const last = res && res.last_auto ? String(res.last_auto) : '';
-            $('#digestLastAuto').text(last
-                ? 'Utolsó automatikus: ' + last.slice(0, 10).replace(/-/g, '. ') + '. ' + last.slice(11, 16)
-                : 'Még nem ment ki automatikus összefoglaló.');
-            digestStatus('');
-        }).fail(function() {
-            digestStatus('A beállítások betöltése nem sikerült.', false);
-        });
-    }
-
-    $('#digestModal').on('show.bs.modal', loadDigestSettings);
-
-    $('#btnDigestSave').on('click', function() {
-        $.ajax({
-            url: '/api/digest/settings', type: 'PUT', contentType: 'application/json',
-            data: JSON.stringify({
-                enabled: $('#digestEnabled').is(':checked'),
-                time: $('#digestTime').val() || '19:30',
-                include_names: $('#digestNames').is(':checked')
-            })
-        }).done(function() {
-            digestStatus('Beállítások mentve.', true);
-        }).fail(function(xhr) {
-            const err = (xhr.responseJSON && xhr.responseJSON.errors) || [];
-            digestStatus(err[0] || 'A mentés nem sikerült.', false);
-        });
-    });
-
-    $('#btnDigestNow').on('click', function() {
-        digestStatus('Küldés...');
-        $.ajax({
-            url: '/api/digest/run', type: 'POST', contentType: 'application/json', data: '{}'
-        }).done(function(res) {
-            const results = (res && res.results) || [];
-            if (!results.length) {
-                digestStatus('Nem ment ki üzenet.', false);
-                return;
-            }
-            const text = results.map(function(r) {
-                if (r.error) return r.diak + ' (hiba)';
-                const idoszak = digestRovid(r.kezdo) + ' – ' + digestRovid(r.vege);
-                return r.diak + ' (' + idoszak + ')';
-            }).join(', ');
-            const sent = (res && res.sent) || [];
-            digestStatus('Elküldve: ' + text + '.', sent.length > 0);
-        }).fail(function(xhr) {
-            const msg = (xhr.responseJSON && xhr.responseJSON.message) || 'A küldés nem sikerült.';
-            digestStatus(msg, false);
-        });
-    });
     $('#keresesInput').on('input', function() {
         const q = $(this).val().trim();
         clearTimeout(keresesTimer);

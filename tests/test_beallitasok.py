@@ -125,8 +125,6 @@ ok(kb.get("SCHEDULER.INTERVAL_MINUTES") == 180 and
 print("\n2) Validáció")
 hibak, _ = kb.mentes({"SCHEDULER.INTERVAL_MINUTES": 1})
 ok(hibak and "5" in hibak[0], f"túl kicsi intervallum elutasítva: {hibak}")
-hibak, _ = kb.mentes({"CALENDAR.TIMEZONE": "Mars/Base"})
-ok(hibak, f"ismeretlen időzóna elutasítva: {hibak}")
 hibak, _ = kb.mentes({"SYNC_SZUNET": [{"nev": "Rossz", "kezdo": "2026-12-01",
                                        "vege": "2026-11-01", "napi_sync": True}]})
 ok(hibak, f"fordított dátumtartam elutasítva: {hibak}")

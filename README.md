@@ -232,7 +232,7 @@ gyűjti a napi üzemeltetést — a `config.json` szerkesztése nélkül:
   push-kapcsolók, hibariasztás-téma) — ezek a szerver `.env`-jében élnek, a felület
   csak jelzi; az esti összefoglaló és a teszt push innen állítható.
 - **Jutalmak:** összegek és kategóriánkénti kulcsszavak.
-- **Naptár:** időzóna, emlékeztető és eseményhossz.
+- **Naptár:** emlékeztető és eseményhossz; az időzóna a konténer `TZ` env-je (nem állítható).
 - **Rendszer:** verzió, séma, DB-méret, utolsó szinkron, a `config.json`
   letöltése (break-glass, a KRÉTA-jelszavakkal), a jelenlegi config és a `.bak`
   másolatok **megtekintése** (alapból maszkolt jelszavakkal, külön felfedés

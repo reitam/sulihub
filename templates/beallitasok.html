@@ -295,6 +295,11 @@
                         title="Az esti összefoglaló a config.json értékeire áll vissza">
                     <i class="fa-solid fa-rotate-left me-1"></i>Esti összefoglaló: alapértékre
                 </button>
+                <button class="btn btn-outline-secondary ms-2" type="button" id="digestRunBtn"
+                        title="Az utolsó automatikus összefoglaló óta történt események; az automatát nem érinti">
+                    <i class="fa-solid fa-paper-plane me-1"></i>Összefoglaló most
+                </button>
+                <span class="small text-muted ms-2" id="digestRunEredmeny"></span>
             </div>
         </div>
 
@@ -385,8 +390,11 @@
             <div class="row g-3">
                 <div class="col-12 col-md-5">
                     <div class="beall-mezo">
-                        <label class="form-label" for="calTimezone">Időzóna</label>
-                        <input class="form-control" type="text" id="calTimezone" data-path="CALENDAR.TIMEZONE" placeholder="Europe/Budapest">
+                        <label class="form-label">Időzóna</label>
+                        <div class="d-flex align-items-center gap-2 flex-wrap">
+                            <span class="badge text-bg-light border">{{ idozona }}</span>
+                            <span class="text-muted small">a konténer <code>TZ</code> env-jéből — itt nem szerkeszthető</span>
+                        </div>
                     </div>
                 </div>
                 <div class="col-6 col-md-3">
@@ -851,7 +859,7 @@
             ['Verzió', info.verzio],
             ['Adatbázis séma', 'v' + info.sema],
             ['Adatbázis méret', info.db_meret],
-            ['Fiók-mód (AUTH.FIOKOK)', info.fiokok_aktiv ? 'bekapcsolva' : 'kikapcsolva (nyitott felület)'],
+            ['Fiók-mód (szerverkapcsoló: config.json)', info.fiokok_aktiv ? 'bekapcsolva' : 'kikapcsolva (nyitott felület)'],
             ['Utolsó szinkron', (info.utolso_szinkron || '–') + (info.utolso_szinkron_status ? ' · ' + info.utolso_szinkron_status : '')],
             ['Adatmappa', info.data_dir],
             ['config.json', info.config_utvonal],
@@ -1137,6 +1145,28 @@
                 siker('Az esti összefoglaló a config.json értékeire állt vissza.');
             } catch (e) {
                 hiba('Hálózati hiba: ' + e.message);
+            }
+        });
+        $('digestRunBtn').addEventListener('click', async function () {
+            $('digestRunEredmeny').textContent = 'Küldés…';
+            try {
+                const res = await fetch('/api/digest/run', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    credentials: 'same-origin',
+                    body: '{}',
+                });
+                const adat = await res.json().catch(() => ({}));
+                if (!res.ok) {
+                    $('digestRunEredmeny').textContent = adat.message || adat.error || ('HTTP ' + res.status);
+                    return;
+                }
+                const sent = adat.sent || [];
+                $('digestRunEredmeny').textContent = sent.length
+                    ? ('Elküldve: ' + sent.join(', '))
+                    : 'Nem ment ki üzenet.';
+            } catch (e) {
+                $('digestRunEredmeny').textContent = 'Hiba: ' + e.message;
             }
         });
 

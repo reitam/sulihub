@@ -39,6 +39,7 @@ def beallitasok_page():
         app_version=get_app_version(),
         diakok=kreta_felhasznalok.active_students(),
         szerepek=kreta_felhasznalok.SZEREP_NEV,
+        idozona=os.environ.get("TZ", "Europe/Budapest"),
     )
 
 

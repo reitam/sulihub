@@ -1155,14 +1155,6 @@
                 </div>
             </div>
 
-            {% if not (felhasznalo and felhasznalo.szerep == 'gyerek') %}
-            <button id="btnDigest" class="btn btn-outline-secondary app-sync-btn px-2 me-1"
-                    title="Esti összefoglaló (értesítések)" aria-label="Értesítések"
-                    data-bs-toggle="modal" data-bs-target="#digestModal">
-                <i class="fa-solid fa-bell"></i>
-            </button>
-            {% endif %}
-
             <button id="btnTheme" class="btn btn-outline-secondary app-sync-btn me-1"
                     title="Sötét mód" aria-label="Téma váltása">
                 <i class="fa-solid fa-moon"></i>
@@ -1802,9 +1794,6 @@
                         </button>
                         <button id="btnSajatOra" class="btn btn-sm btn-outline-primary fw-bold">
                             <i class="fa-solid fa-plus me-1"></i>Saját óra
-                        </button>
-                        <button id="btnOrarendSzinek" class="btn btn-sm btn-outline-secondary fw-bold">
-                            <i class="fa-solid fa-palette me-1"></i>Színek
                         </button>
                         <div class="dropdown d-inline-block">
                             <button class="btn btn-sm btn-outline-success fw-bold dropdown-toggle" type="button"
@@ -2501,29 +2490,6 @@
   </div>
 </div>
 
-<!-- MODAL: ÓRAREND SZÍNEK (Kaneo #56) -->
-<div class="modal fade" id="szinekModal" tabindex="-1" aria-hidden="true">
-  <div class="modal-dialog modal-dialog-centered modal-fullscreen-sm-down">
-    <div class="modal-content">
-      <div class="modal-header bg-secondary text-white p-2 px-3">
-        <h6 class="modal-title m-0"><i class="fa-solid fa-palette me-2"></i>Órarend színei</h6>
-        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
-      </div>
-      <div class="modal-body">
-        <p class="small text-muted">Gyermekenként válaszd ki az órarendi bejegyzések színét. A beállítás mentés után azonnal érvényes.</p>
-        <div id="szinekLista" class="d-grid gap-2"></div>
-        <div id="szinekHiba" class="alert alert-danger py-2 px-3 mb-0 mt-2 small d-none"></div>
-      </div>
-      <div class="modal-footer p-2">
-        <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Mégse</button>
-        <button type="button" class="btn btn-sm btn-primary" id="btnSzinekMent">
-          <i class="fa-solid fa-check me-1"></i>Mentés
-        </button>
-      </div>
-    </div>
-  </div>
-</div>
-
 <!-- MODAL SAJÁT MEGJEGYZÉSEKHEZ (Kaneo #46) -->
 <div class="modal fade" id="kommentModal" tabindex="-1" aria-hidden="true">
   <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-fullscreen-sm-down">
@@ -2549,52 +2515,6 @@
     </div>
   </div>
 </div>
-
-    <!-- ESTI ÖSSZEFOGLALÓ BEÁLLÍTÁSAI (KRÉ-8) -->
-    <div class="modal fade" id="digestModal" tabindex="-1" aria-labelledby="digestModalTitle" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered">
-            <div class="modal-content">
-                <div class="modal-header py-2 bg-primary text-white">
-                    <h6 class="modal-title" id="digestModalTitle">
-                        <i class="fa-solid fa-bell me-2"></i>Esti összefoglaló
-                    </h6>
-                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Bezárás"></button>
-                </div>
-                <div class="modal-body">
-                    <p class="small text-muted mb-3">
-                        Minden nap a beállított idő után <strong>gyermekenként egy üzenet</strong> a nap
-                        eseményeivel: jegyek (súlyozással), házik, dolgozatok, feljegyzések, hiányzások,
-                        igazolások és üzenetek —, valamint a <strong>holnap esedékes</strong> házik és
-                        dolgozatok. Órarend nincs benne; eseménytelen napon is jön egy rövid üzenet.
-                    </p>
-                    <div class="form-check form-switch mb-3">
-                        <input class="form-check-input" type="checkbox" id="digestEnabled">
-                        <label class="form-check-label" for="digestEnabled">Esti összefoglaló bekapcsolva</label>
-                    </div>
-                    <div class="mb-3">
-                        <label for="digestTime" class="form-label small fw-bold mb-1">Küldés ideje</label>
-                        <input type="time" id="digestTime" class="form-control form-control-sm" value="19:30">
-                    </div>
-                    <div class="form-check form-switch mb-2">
-                        <input class="form-check-input" type="checkbox" id="digestNames" checked>
-                        <label class="form-check-label" for="digestNames">Gyermek neve az üzenetben</label>
-                    </div>
-                    <div id="digestChannel" class="small text-muted mt-2"></div>
-                    <div id="digestLastAuto" class="small text-muted mt-1"></div>
-                    <div id="digestStatus" class="small mt-2" role="status"></div>
-                </div>
-                <div class="modal-footer p-2">
-                    <button type="button" class="btn btn-sm btn-outline-secondary me-auto" id="btnDigestNow"
-                            title="Az utolsó automatikus összefoglaló óta történt események; az automatát nem érinti">
-                        <i class="fa-solid fa-paper-plane me-1"></i>Összefoglaló most
-                    </button>
-                    <button type="button" class="btn btn-sm btn-primary" id="btnDigestSave">
-                        <i class="fa-solid fa-floppy-disk me-1"></i>Mentés
-                    </button>
-                </div>
-            </div>
-        </div>
-    </div>
 
 <!-- JS könyvtárak -->
     <!-- GLOBÁLIS KERESŐ (Kaneo #85) -->

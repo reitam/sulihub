@@ -26,7 +26,6 @@ import sqlite3
 import threading
 import time
 from datetime import datetime
-from zoneinfo import ZoneInfo
 
 import kreta_db
 import kreta_digest
@@ -51,11 +50,6 @@ KEYWORDS_DEFAULTS = {
     "felszereles_hiany": ["felszerelés hiány", "felszerelése hiányzott",
                           "felszereléshiány"],
 }
-CALENDAR_DEFAULTS = {
-    "TIMEZONE": os.environ.get("TZ", "").strip() or "Europe/Budapest",
-    "REMINDER_MINUTES": 30,
-    "MESSAGE_DURATION_MINUTES": 30,
-}
 
 # ── Beállítás-leíró (validáció + alapérték + megjelenítés) ───────────────────
 # (típus, alapérték[, also, felso]) — a típusok: bool, int, topic, url, timezone,
@@ -78,7 +72,6 @@ SPEC: dict[str, tuple] = {
     # Jutalmak
     "ENABLE_REWARDS": ("bool", True),
     # Naptár
-    "CALENDAR.TIMEZONE": ("timezone", CALENDAR_DEFAULTS["TIMEZONE"]),
     "CALENDAR.REMINDER_MINUTES": ("int", 30, 0, 240),
     "CALENDAR.MESSAGE_DURATION_MINUTES": ("int", 30, 5, 240),
 }
@@ -253,14 +246,6 @@ def _normalizal(path: str, value):
         if not (url.startswith("http://") or url.startswith("https://")):
             hibak.append("Az ntfy-kiszolgáló URL-je http:// vagy https:// legyen.")
         return url, hibak, figyelmeztetesek
-
-    if tipus == "timezone":
-        zona = str(value or "").strip() or CALENDAR_DEFAULTS["TIMEZONE"]
-        try:
-            ZoneInfo(zona)
-        except Exception:
-            hibak.append(f"Ismeretlen időzóna: {zona} (pl. Europe/Budapest).")
-        return zona, hibak, figyelmeztetesek
 
     if tipus == "lista":
         if isinstance(value, str):

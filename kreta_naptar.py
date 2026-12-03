@@ -40,8 +40,8 @@ DEFAULTS = {
 def default_timezone() -> str:
     """A naptár alap-időzónája: a konténer `TZ` env-je (Kaneo #180).
 
-    A `CALENDAR.TIMEZONE` csak felülíráskor él; ha nincs `TZ` (pl. Windows),
-    a beépített `Europe/Budapest` marad.
+    A `CALENDAR.TIMEZONE`-t szándékosan nem használjuk (nincs felületi
+    felülírás); ha nincs `TZ` (pl. Windows), a beépített `Europe/Budapest` marad.
     """
     zona = os.environ.get("TZ", "").strip() or DEFAULTS["TIMEZONE"]
     if ZoneInfo:
@@ -58,7 +58,9 @@ def calendar_config(config: dict | None = None) -> dict:
     result = dict(DEFAULTS)
     result["TIMEZONE"] = default_timezone()
     if isinstance(block, dict):
-        for key in DEFAULTS:
+        # Az idozona szandekosan NEM jön a configból: a kontene r TZ env-je az
+        # egyetlen forras (Kaneo #180); itt csak a ket numeric ertek felulirhato.
+        for key in ("REMINDER_MINUTES", "MESSAGE_DURATION_MINUTES"):
             if key in block and block[key] not in (None, ""):
                 result[key] = block[key]
     try:
@@ -69,7 +71,7 @@ def calendar_config(config: dict | None = None) -> dict:
         result["MESSAGE_DURATION_MINUTES"] = max(5, min(240, int(result["MESSAGE_DURATION_MINUTES"])))
     except (TypeError, ValueError):
         result["MESSAGE_DURATION_MINUTES"] = DEFAULTS["MESSAGE_DURATION_MINUTES"]
-    result["TIMEZONE"] = str(result["TIMEZONE"]).strip() or DEFAULTS["TIMEZONE"]
+    result["TIMEZONE"] = str(result["TIMEZONE"]).strip() or default_timezone()
     return result
 
 

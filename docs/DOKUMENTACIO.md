@@ -239,7 +239,7 @@ kikapcsolt fiók-módban (mint a Fiókok oldal) 404.
   (`NTFY_*`), a felület csak jelzi; az esti összefoglaló (`DIGEST`) és a teszt
   push innen állítható.
 - **Jutalmak:** `ENABLE_REWARDS`, a `REWARDS` összegek és a `KEYWORDS` listák.
-- **Naptár:** `CALENDAR` (időzóna, emlékeztető, eseményhossz).
+- **Naptár:** `CALENDAR` (emlékeztető, eseményhossz); az időzóna a konténer `TZ` env-je (nem állítható).
 - **Rendszer:** read-only verzió, séma, DB-méret, utolsó szinkron, fiók-mód
   állapot; a `config.json` letöltése (break-glass, a KRÉTA-jelszavakkal) és a
   jelenlegi config, illetve a `.bak` másolatok **megtekintése** (alapból maszkolt
@@ -1041,8 +1041,8 @@ változók felülírhatják őket. Elsőbbség:
 | `KEYWORDS` | A feljegyzések kategorizálásához használt kulcsszavak |
 | `SCHEDULER` | `ENABLED`, `INTERVAL_MINUTES` (180), `START_HOUR` (6), `END_HOUR` (22), `STALE_ALERT_HOURS` (12) |
 | `STUDENTS[]` | Gyermekenként: név, iskolai azonosító, belépési adatok, aktív, üzenetek, zsebpénz. Az **aktív** sorok adják a profilválasztót, config-sorrendben (2+ aktív diáknál jelenik meg). |
-| `CALENDAR` | Naptárbejegyzés: `TIMEZONE` (a konténer `TZ` env-je az alap, alapból Europe/Budapest; itt csak felülíráshoz), `REMINDER_MINUTES` (30, 0 = nincs), `MESSAGE_DURATION_MINUTES` (30) |
-| `ORAREND_SZINEK` | Gyermekenkénti órarend-szín, pl. `{"Teszt Elek": "#0d6efd"}`; a felület „Színek” ablaka felülírja (app_meta) |
+| `CALENDAR` | Naptárbejegyzés: `REMINDER_MINUTES` (30, 0 = nincs), `MESSAGE_DURATION_MINUTES` (30); az időzóna a konténer `TZ` env-je (nem állítható) |
+| `ORAREND_SZINEK` | Gyermekenkénti órarend-szín, pl. `{"Teszt Elek": "#0d6efd"}`; a Beállítások → Diákok fül diák-szerkesztője írja (app_meta) |
 | `AUTH` | `FIOKOK`: fiók-alapú belépés be/ki (alap: `false`); a fiókokat az admin a Fiókok oldalon kezeli |
 
 ### 6.2. Környezeti változók (üzemeltetés)
@@ -1086,7 +1086,7 @@ listája**: azt a felület atomikusan a `config.json`-ba írja (titkok + `.bak`)
 | `DIGEST` | Értesítések fül | `app_meta` (`digest_settings`) |
 | `ENABLE_REWARDS`, `REWARDS`, `KEYWORDS` | Jutalmak fül | `app_meta` |
 | `CALENDAR` | Naptár fül | `app_meta` |
-| `ORAREND_SZINEK` | Órarend fül „Színek” ablaka | `app_meta` |
+| `ORAREND_SZINEK` | Diákok fül (diák-szerkesztő) | `app_meta` |
 | `STUDENTS` | Diákok fül | **`config.json`** (atomikus, `.bak`, audit) |
 | `AUTH.FIOKOK` | csak állapotjelzés | `config.json` (szándékosan) |
 

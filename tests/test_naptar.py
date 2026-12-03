@@ -47,8 +47,10 @@ ok(cfg["TIMEZONE"] == "Europe/Budapest" and cfg["REMINDER_MINUTES"] == 30,
 cfg2 = naptar.calendar_config({"CALENDAR": {"REMINDER_MINUTES": 999,
                                             "MESSAGE_DURATION_MINUTES": 60,
                                             "TIMEZONE": "Europe/Vienna"}})
-ok(cfg2["REMINDER_MINUTES"] == 240 and cfg2["MESSAGE_DURATION_MINUTES"] == 60
-   and cfg2["TIMEZONE"] == "Europe/Vienna", "a config felülírja és korlátozza az értékeket")
+ok(cfg2["REMINDER_MINUTES"] == 240 and cfg2["MESSAGE_DURATION_MINUTES"] == 60,
+   "a config felülírja és korlátozza a numerikus értékeket")
+ok(cfg2["TIMEZONE"] != "Europe/Vienna",
+   "a config TIMEZONE-ját nem használjuk (a TZ env az egyetlen forrás)")
 os.environ["TZ"] = "UTC"
 try:
     ok(naptar.calendar_config({})["TIMEZONE"] == "UTC",
