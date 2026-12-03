@@ -1431,7 +1431,13 @@ $(document).ready(function() {
                         html += '<td class="text-center">-</td>';
                     }
                 });
-                html += `<td class="text-center fw-bold text-primary">${t.osszes && t.osszes.atlag !== null ? t.osszes.atlag : '-'}</td>`;
+                if (t.osszes && t.osszes.atlag !== null && t.osszes.atlag !== undefined) {
+                    html += `<td class="text-center fw-bold text-primary"><button type="button" class="atlag-reszlet"
+                        data-tantargy="${escapeHtml(t.tantargy)}" title="A teljes időszak jegyei"
+                        aria-label="${escapeHtml(t.tantargy)} teljes időszak jegyei">${t.osszes.atlag}</button></td>`;
+                } else {
+                    html += '<td class="text-center fw-bold text-primary">-</td>';
+                }
                 html += `<td class="text-center">${trendCella(t)}</td>`;
                 html += `<td class="text-center text-muted">${t.osszes ? t.osszes.db : 0}</td></tr>`;
                 $body.append(html);
@@ -1441,12 +1447,22 @@ $(document).ready(function() {
                 let lab = '<tr class="table-light fw-bold"><td>Hónapok átlaga</td>';
                 honapok.forEach(function(h) {
                     let ho = (res.honap_osszes || {})[h] || {};
-                    lab += `<td class="text-center">${ho.atlag !== null && ho.atlag !== undefined
-                        ? ho.atlag + ' <span class="text-muted fw-normal">(' + (ho.db || 0) + ')</span>'
-                        : '-'}</td>`;
+                    if (ho.atlag !== null && ho.atlag !== undefined) {
+                        lab += `<td class="text-center"><button type="button" class="atlag-reszlet"
+                            data-tipus="havi-teljes" data-honap="${escapeHtml(h)}"
+                            title="A hónap összes jegyének megtekintése"
+                            aria-label="${escapeHtml(honapNev(h))} összes jegyének megtekintése">${ho.atlag} <span class="text-muted fw-normal">(${ho.db || 0})</span></button></td>`;
+                    } else {
+                        lab += '<td class="text-center">-</td>';
+                    }
                 });
-                lab += `<td class="text-center text-success">${res.osszes.atlag !== null ? res.osszes.atlag : '-'}` +
-                       ` <span class="text-muted fw-normal">(${res.osszes.db})</span></td>`;
+                if (res.osszes.atlag !== null && res.osszes.atlag !== undefined) {
+                    lab += `<td class="text-center text-success"><button type="button" class="atlag-reszlet"
+                        data-tipus="teljes" title="A teljes időszak összes jegyének megtekintése"
+                        aria-label="A teljes időszak összes jegyének megtekintése">${res.osszes.atlag} <span class="text-muted fw-normal">(${res.osszes.db})</span></button></td>`;
+                } else {
+                    lab += '<td class="text-center text-success">-</td>';
+                }
                 lab += '<td></td></tr>';
                 $body.append(lab);
             }
@@ -1476,7 +1492,10 @@ $(document).ready(function() {
         }
 
         // Mindkét nézet tetején: a teljes (kijelölt időszaki) átlag.
-        $mob.append(`<div class="d-flex justify-content-between align-items-center bg-light border rounded p-2 mb-2">
+        $mob.append(`<div class="d-flex justify-content-between align-items-center bg-light border rounded p-2 mb-2 atlag-reszlet atlag-reszlet-kartya"
+            role="button" tabindex="0" data-tipus="teljes"
+            title="A kijelölt időszak összes jegyének megtekintése"
+            aria-label="A kijelölt időszak összes jegyének megtekintése">
             <span class="fw-bold">Teljes átlag</span>
             <span><strong class="fs-5 text-primary">${ossz.atlag !== null && ossz.atlag !== undefined ? ossz.atlag : '-'}</strong>
             <span class="text-muted small ms-1">(${ossz.db || 0} jegy)</span></span>
@@ -1486,7 +1505,10 @@ $(document).ready(function() {
         if (atlagNezet === 'tantargy') {
             let sorok = tantargyak.map(function(t) {
                 let a = (t.osszes && t.osszes.atlag !== null) ? t.osszes.atlag : '-';
-                return `<div class="d-flex justify-content-between border-top py-1">
+                return `<div class="d-flex justify-content-between border-top py-1 atlag-reszlet"
+                    role="button" tabindex="0" data-tantargy="${escapeHtml(t.tantargy)}"
+                    title="A tantárgy teljes időszakának jegyei"
+                    aria-label="${escapeHtml(t.tantargy)} teljes időszak jegyei">
                     <span>${escapeHtml(t.tantargy)}</span>
                     <span class="text-nowrap"><strong>${a}</strong>
                     <span class="text-muted small">(${t.osszes ? t.osszes.db : 0})</span></span>
@@ -1529,17 +1551,11 @@ $(document).ready(function() {
         $mob.append(`<div class="accordion">${honapokHtml}</div>`);
     }
 
-    function atlagReszletekMegnyit(tantargy, honap) {
-        if (!lastAtlagok) return;
-        const t = (lastAtlagok.tantargyak || []).find(function(x) {
-            return x.tantargy === tantargy;
-        });
-        const m = t && (t.honapok || {})[honap];
-        if (!m) return;
-        const jegyek = m.jegyek || [];
-        const adatok = jegyek.map(function(j) {
+    function atlagModalMutat(cim, jegyek, atlag, db, showTantargy) {
+        const adatok = (jegyek || []).map(function(j) {
             return {
                 datum: fmtIsoToHu(j.datum) || (j.datum || '-'),
+                tantargy: j.tantargy || '',
                 jegy: j.ertek || (j.szam !== undefined && j.szam !== null ? j.szam : '-'),
                 suly: (j.suly === null || j.suly === undefined || j.suly === '')
                     ? '-' : `${j.suly}%`,
@@ -1551,6 +1567,7 @@ $(document).ready(function() {
         const sorok = adatok.map(function(j) {
             return `<tr>
                 <td class="text-nowrap">${escapeHtml(j.datum)}</td>
+                ${showTantargy ? `<td>${escapeHtml(j.tantargy || '-')}</td>` : ''}
                 <td class="fw-bold">${escapeHtml(j.jegy)}</td>
                 <td class="text-end">${escapeHtml(j.suly)}</td>
                 <td>${escapeHtml(j.mod)}</td>
@@ -1564,30 +1581,104 @@ $(document).ready(function() {
                     <span class="fw-bold">${escapeHtml(j.jegy)}</span>
                     <span class="text-muted small text-nowrap">${escapeHtml(j.datum)}</span>
                 </div>
+                ${showTantargy ? `<div class="small fw-semibold">${escapeHtml(j.tantargy || '-')}</div>` : ''}
                 <div class="small text-muted">${escapeHtml(j.suly)} · ${escapeHtml(j.mod)}</div>
                 ${j.tema !== '-' ? `<div class="small">${escapeHtml(j.tema)}</div>` : ''}
                 <div class="small text-muted">${escapeHtml(j.tanar)}</div>
             </div>`;
         }).join('');
         const fej = `<div class="d-flex justify-content-between align-items-center bg-light border rounded p-2 mb-2">
-            <span class="fw-bold">${escapeHtml(tantargy)}</span>
-            <span><strong class="fs-5 text-primary">${m.atlag !== null && m.atlag !== undefined ? m.atlag : '-'}</strong>
-            <span class="text-muted small ms-1">(${m.db || 0} jegy)</span></span>
+            <span class="fw-bold">${escapeHtml(cim)}</span>
+            <span><strong class="fs-5 text-primary">${atlag !== null && atlag !== undefined ? atlag : '-'}</strong>
+            <span class="text-muted small ms-1">(${db || 0} jegy)</span></span>
         </div>`;
+        const fejlec = showTantargy
+            ? '<th>Dátum</th><th>Tantárgy</th><th>Jegy</th><th class="text-end">Súly</th><th>Mód</th><th>Téma</th><th>Tanár</th>'
+            : '<th>Dátum</th><th>Jegy</th><th class="text-end">Súly</th><th>Mód</th><th>Téma</th><th>Tanár</th>';
         const tabla = sorok
             ? `<div class="table-responsive d-none d-md-block"><table class="table table-sm table-striped align-middle mb-0">
-                <thead class="table-light"><tr>
-                    <th>Dátum</th><th>Jegy</th><th class="text-end">Súly</th>
-                    <th>Mód</th><th>Téma</th><th>Tanár</th>
-                </tr></thead><tbody>${sorok}</tbody></table></div>`
+                <thead class="table-light"><tr>${fejlec}</tr></thead><tbody>${sorok}</tbody></table></div>`
             : '';
         const mobil = mobilSorok
             ? `<div class="d-md-none">${mobilSorok}</div>`
             : '<div class="text-muted small">Nincs megjeleníthető jegy.</div>';
-        $('#atlagReszletekTitle').text(`${tantargy} – ${honapNev(honap)}`);
-        $('#atlagReszletekBody').html(fej + tabla + mobil);
+        const idoszak = $('#atlagokIdoszak').text().replace(/\s+/g, ' ').trim();
+        const idoszakSor = idoszak
+            ? `<div class="small text-muted mb-2"><i class="fa-regular fa-calendar me-1"></i>${escapeHtml(idoszak)}</div>`
+            : '';
+        $('#atlagReszletekTitle').text(cim);
+        $('#atlagReszletekBody').html(idoszakSor + fej + tabla + mobil);
         bootstrap.Modal.getOrCreateInstance(
             document.getElementById('atlagReszletekModal')).show();
+    }
+
+    function atlagTantargyHonapMegnyit(tantargy, honap) {
+        if (!lastAtlagok) return;
+        const t = (lastAtlagok.tantargyak || []).find(function(x) {
+            return x.tantargy === tantargy;
+        });
+        const m = t && (t.honapok || {})[honap];
+        if (!m) return;
+        atlagModalMutat(`${tantargy} – ${honapNev(honap)}`, m.jegyek || [],
+                        m.atlag, m.db, false);
+    }
+
+    function atlagTantargyTeljesMegnyit(tantargy) {
+        if (!lastAtlagok) return;
+        const t = (lastAtlagok.tantargyak || []).find(function(x) {
+            return x.tantargy === tantargy;
+        });
+        if (!t || !t.osszes) return;
+        atlagModalMutat(`${tantargy} – teljes időszak`, t.osszes.jegyek || [],
+                        t.osszes.atlag, t.osszes.db, false);
+    }
+
+    function atlagHaviTeljesMegnyit(honap) {
+        if (!lastAtlagok) return;
+        const jegyek = [];
+        (lastAtlagok.tantargyak || []).forEach(function(t) {
+            const m = (t.honapok || {})[honap];
+            (m && m.jegyek || []).forEach(function(j) {
+                jegyek.push(Object.assign({}, j, {tantargy: t.tantargy}));
+            });
+        });
+        jegyek.sort(function(a, b) {
+            return String(b.datum || '').localeCompare(String(a.datum || ''));
+        });
+        const ho = (lastAtlagok.honap_osszes || {})[honap] || {};
+        atlagModalMutat(`${honapNev(honap)} – minden tantárgy`, jegyek,
+                        ho.atlag, ho.db, true);
+    }
+
+    function atlagTeljesMegnyit() {
+        if (!lastAtlagok) return;
+        const jegyek = [];
+        (lastAtlagok.tantargyak || []).forEach(function(t) {
+            (t.osszes && t.osszes.jegyek || []).forEach(function(j) {
+                jegyek.push(Object.assign({}, j, {tantargy: t.tantargy}));
+            });
+        });
+        jegyek.sort(function(a, b) {
+            return String(b.datum || '').localeCompare(String(a.datum || ''));
+        });
+        const o = lastAtlagok.osszes || {};
+        atlagModalMutat('Teljes átlag – minden tantárgy', jegyek,
+                        o.atlag, o.db, true);
+    }
+
+    function atlagReszletKattint($elem) {
+        const tipus = $elem.attr('data-tipus');
+        const tantargy = $elem.attr('data-tantargy');
+        const honap = $elem.attr('data-honap');
+        if (tipus === 'teljes') {
+            atlagTeljesMegnyit();
+        } else if (tipus === 'havi-teljes') {
+            atlagHaviTeljesMegnyit(honap);
+        } else if (tantargy && honap) {
+            atlagTantargyHonapMegnyit(tantargy, honap);
+        } else if (tantargy) {
+            atlagTantargyTeljesMegnyit(tantargy);
+        }
     }
 
     let lastKalkKontekszt = null;
@@ -1801,12 +1892,12 @@ $(document).ready(function() {
     // Havi átlag mögötti jegyek: kattintható cella/sor -> modal (Kaneo #177).
     $('#atlagokTable, #atlagokMobil').on('click', '.atlag-reszlet', function(e) {
         e.preventDefault();
-        atlagReszletekMegnyit($(this).data('tantargy'), $(this).data('honap'));
+        atlagReszletKattint($(this));
     });
     $('#atlagokMobil').on('keydown', '.atlag-reszlet', function(e) {
         if (e.key === 'Enter' || e.key === ' ') {
             e.preventDefault();
-            atlagReszletekMegnyit($(this).data('tantargy'), $(this).data('honap'));
+            atlagReszletKattint($(this));
         }
     });
 

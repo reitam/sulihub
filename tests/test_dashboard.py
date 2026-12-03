@@ -370,6 +370,35 @@ try:
         page.click("#atlagReszletekModal .btn-secondary")
         page.wait_for_timeout(300)
 
+        print("\n5a-2) Teljes átlag mögötti jegyek (#177)")
+        teljes_cella = page.locator('#atlagokTable .atlag-reszlet[data-tipus="teljes"]')
+        ok(teljes_cella.count() == 1,
+           f"a lábléc teljes átlaga kattintható: {teljes_cella.count()}")
+        teljes_cella.first.click()
+        page.wait_for_timeout(500)
+        ok(page.is_visible("#atlagReszletekModal"), "a teljes átlag modal megnyílik")
+        teljes_szoveg = " ".join(page.inner_text("#atlagReszletekBody").split())
+        ok("Teljes átlag" in teljes_szoveg and "4.67" in teljes_szoveg,
+           f"a modal fejléce a kijelölt időszak teljes átlagát mutatja: {teljes_szoveg[:160]}")
+        ok("Tantárgy" in teljes_szoveg,
+           "a teljes átlag modalban tantárgy szerint látszanak a jegyek")
+        ok("időszak" in teljes_szoveg,
+           f"a modal a kiválasztott időszakot is mutatja: {teljes_szoveg[:200]}")
+        page.click("#atlagReszletekModal .btn-secondary")
+        page.wait_for_timeout(300)
+
+        tantargy_osszes = page.locator('#atlagokTable .atlag-reszlet[data-tantargy]:not([data-honap])')
+        ok(tantargy_osszes.count() > 0,
+           f"a tantárgy 'Összes' cellái is kattinthatók: {tantargy_osszes.count()}")
+        tantargy_osszes.first.click()
+        page.wait_for_timeout(500)
+        ok(page.is_visible("#atlagReszletekModal"), "a tantárgy teljes időszaka modal megnyílik")
+        t_ossz = " ".join(page.inner_text("#atlagReszletekBody").split())
+        ok("teljes időszak" in t_ossz.lower(),
+           f"a tantárgy-totál modal címe jelzi a teljes időszakot: {t_ossz[:120]}")
+        page.click("#atlagReszletekModal .btn-secondary")
+        page.wait_for_timeout(300)
+
         print("\n5b) Kalkulátor: meglévő jegyek táblázata (#78) + több jegy/félévi cél (#101)")
         ok(page.input_value("#kalkTantargy") == "",
            "a tantárgy alapból nincs kiválasztva (üres a választó)")
@@ -449,7 +478,18 @@ try:
            f"havi tantárgyi átlag: {tantargy_szoveg}")
 
         print("\n5a-mobil) Havi átlag mögötti jegyek (#177)")
-        mp.locator("#atlagokMobil .atlag-reszlet").first.click()
+        # A lista első kattintható eleme a felül lévő "Teljes átlag" kártya.
+        mp.locator('#atlagokMobil .atlag-reszlet[data-tipus="teljes"]').click()
+        mp.wait_for_timeout(500)
+        ok(mp.is_visible("#atlagReszletekModal"), "mobilon a teljes átlag modal megnyílik")
+        mobil_teljes = " ".join(mp.inner_text("#atlagReszletekBody").split())
+        ok("Teljes átlag" in mobil_teljes and "4.67" in mobil_teljes,
+           f"mobilon a teljes átlag a kijelölt időszakra: {mobil_teljes[:160]}")
+        mp.click("#atlagReszletekModal .btn-secondary")
+        mp.wait_for_timeout(300)
+
+        # Havi tantárgy-sor: ugyanaz a modal.
+        mp.locator("#atlagokMobil .accordion .atlag-reszlet").first.click()
         mp.wait_for_timeout(500)
         ok(mp.is_visible("#atlagReszletekModal"), "mobilon is megnyílik a havi jegyek modal")
         mobil_modal = " ".join(mp.inner_text("#atlagReszletekBody").split())
@@ -467,6 +507,14 @@ try:
             "#atlagokMobil .border.rounded div", "els => els.map(e => e.innerText.replace(/\\s+/g, ' ').trim())")
         ok(any("Matematika 5 (2)" in t for t in tant_blokk),
            f"tantárgyak szerint (teljes időszak): {tant_blokk}")
+        ok(mp.locator('#atlagokMobil .atlag-reszlet[data-tantargy]').count() > 0,
+           "a tantárgy-nézetben a tantárgy-sorok kattinthatók (#177)")
+        mp.locator('#atlagokMobil .atlag-reszlet[data-tantargy]').first.click()
+        mp.wait_for_timeout(500)
+        ok(mp.is_visible("#atlagReszletekModal"),
+           "a tantárgy-nézet sorára koppintva is megnyílik a modal")
+        mp.click("#atlagReszletekModal .btn-secondary")
+        mp.wait_for_timeout(300)
         teljes2 = " ".join(mp.inner_text("#atlagokMobil > div").split())
         ok("Teljes átlag" in teljes2 and "4.67" in teljes2,
            f"a teljes átlag a 2. nézetben is ott van: {teljes2}")
