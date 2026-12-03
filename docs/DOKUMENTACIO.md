@@ -417,9 +417,14 @@ elszámolást készít. A jelenlegi tarifa (a `config.json`-ban szabadon állít
  - **Havi bontás:** hónap-accordionok (havi **teljes** átlag · jegy), kinyitva a tantárgyak
  **adott havi** átlaga (zárójelben a jegyszám);
  - **Tantárgy szerint:** tantárgyak a **teljes időszak** átlagával.
- A havi átlag **cellájára** (mobilon a tantárgy-sorra) kattintva **modal** mutatja a
- hónap jegyeit: dátum, jegy, súly, mód, téma, tanár; a mobil modal kártyás listát
- használ, így nincs vízszintes görgetés.
+ * **Jegy-részletek (#177):** a havi átlag **cellájára** (mobilon a havi accordion
+ tantárgy-sorára) kattintva **modal** mutatja a hónap jegyeit. Ugyanígy kattintható a
+ **teljes átlag** is — az „Összes" oszlop (tantárgy, teljes időszak), a lábléc havi
+ teljes átlagai, a jobb alsó sarok **teljes időszaki** átlaga, mobilon pedig a felül
+ lévő „Teljes átlag" kártya és a tantárgy-nézet sorai. A modal a **kiválasztott
+ időszakot** is kiírja (a szűrők szerint), listája: dátum, jegy, súly, mód, téma,
+ tanár; teljes átlagnál tantárgy szerint csoportosítva. A mobil modal **kártyás
+ listát** használ, így nincs vízszintes görgetés.
 - **Tanév-választó a fejlécben (, 5. fázis):** alapból az **aktuális tanév**
  (szept. 1. – aug. 31.) van kiválasztva, „Összes tanév" opcióval. A választó az
  **eseményeket, a hiányzásokat, az átlagokat, a statisztikát és a dashboardot** szűri
