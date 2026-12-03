@@ -609,6 +609,26 @@
         }
         .chip-diak.active { background-color: #0d6efd; border-color: #0d6efd; color: #fff; }
 
+        /* Havi átlag mögötti jegyek (Kaneo #177) */
+        .atlag-reszlet {
+            color: inherit; background: none; border: 0;
+            border-bottom: 1px dotted #adb5bd; padding: 0;
+            font: inherit; cursor: pointer;
+        }
+        .atlag-reszlet:hover, .atlag-reszlet:focus {
+            color: #0d6efd; border-bottom-color: #0d6efd; outline: none;
+        }
+        .atlag-reszlet:focus {
+            box-shadow: 0 0 0 2px rgba(13, 110, 253, .25);
+            border-radius: .2rem;
+        }
+        #atlagokMobil .atlag-reszlet {
+            display: flex; width: 100%; text-align: left; border-bottom: 0;
+        }
+        #atlagokMobil .atlag-reszlet:hover, #atlagokMobil .atlag-reszlet:focus {
+            background: rgba(13, 110, 253, .05);
+        }
+
         /* Dashboard és Ma fül: széles kijelzőn középre igazított, tömörebb
            tartalom (a két szélen szimmetrikus üres sáv marad). */
         @media (min-width: 1400px) {
@@ -2417,6 +2437,24 @@
       <div class="modal-body">
         <div id="detailsModalBody" class="mb-2"></div>
         <div id="modalActionContainer" class="d-none text-end mt-2 pt-2 border-top"></div>
+      </div>
+      <div class="modal-footer p-2">
+        <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Bezárás</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: HAVI ÁTLAG MÖGÖTTI JEGYEK (Kaneo #177) -->
+<div class="modal fade" id="atlagReszletekModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable modal-fullscreen-sm-down">
+    <div class="modal-content">
+      <div class="modal-header bg-primary text-white p-2 px-3">
+        <h6 class="modal-title m-0" id="atlagReszletekTitle"><i class="fa-solid fa-table-cells me-2"></i>Havi jegyek</h6>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <div id="atlagReszletekBody"></div>
       </div>
       <div class="modal-footer p-2">
         <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Bezárás</button>
