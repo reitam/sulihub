@@ -86,6 +86,24 @@ for diak, tipus, tantargy, ertek, szam, suly, datum in ROWS:
         " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,0)",
         (diak, tipus, tantargy, ertek, szam, suly, datum, "", "Tanár", "Évközi jegy",
          "Írásbeli", "Téma", "Dicséret" if tipus == "Feljegyzés" else "", ""))
+
+# Kaneo #188: a hírlevél/kérdőív szövegében az „érintő” nem „intő”.
+KERDOIV = (
+    "Tisztelt Szülő! Kérdőívünkkel szeretnénk felmérni, hogy a szülők honnan "
+    "tájékozódnak a gyermekbiztonsággal kapcsolatos kérdésekben. Válaszaikkal "
+    "hozzájárulhatnak ahhoz, hogy a gyermekeket érintő bűncselekményekkel "
+    "kapcsolatos tájékoztatás hatékonyabb legyen."
+)
+conn.execute(
+    "INSERT INTO esemenyek (diak_nev, esemeny_tipus, bej_datum, tipus, cim, tartalom, kesz)"
+    " VALUES (?,?,?,?,?,?,0)",
+    ("Kerdi", "Feljegyzés", "2026. 10. 20.", "Elektronikus üzenet",
+     "Gyermekbiztonsággal kapcsolatos felmérés", KERDOIV))
+conn.execute(
+    "INSERT INTO esemenyek (diak_nev, esemeny_tipus, bej_datum, tipus, cim, tartalom, kesz)"
+    " VALUES (?,?,?,?,?,?,0)",
+    ("Kerdi", "Feljegyzés", "2026. 10. 21.", "Egyéb",
+     "Magatartás", "Intő: igazolatlan hiányzás"))
 conn.execute("""
     CREATE TABLE IF NOT EXISTS kifizetesek (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -168,6 +186,17 @@ try:
     ok(sulyos.get("rewards_enabled") is True, "rewards_enabled = true")
     ok(sulyos.get("vegosszeg") == 500 + 200 + 500,
        f"vegösszeg = 5-ös 500 + 4-es 200 + dicséret 500 = 1200: {sulyos.get('vegosszeg')}")
+
+    print("\n4b) Kérdőív/hírlevél nem számít intőnek (Kaneo #188)")
+    kerdi = get_json("/api/statisztika?diak=Kerdi&kezdo_datum=2026-10-01&zaro_datum=2026-10-31")
+    kerdi_tetelek = [t for t in (kerdi.get("teteles_lista") or [])
+                     if t.get("tipus") == "Feljegyzés"]
+    ok(len(kerdi_tetelek) == 1,
+       f"csak a valódi intő van a tételes listában: {kerdi_tetelek}")
+    ok(kerdi_tetelek and kerdi_tetelek[0].get("megnevezes") == "Intő / Megrovás",
+       "a valódi intő kategóriája megmaradt")
+    ok(sum(t.get("osszeg", 0) for t in kerdi_tetelek) == -500,
+       f"a kérdőív nem von le plusz pénzt: {sum(t.get('osszeg', 0) for t in kerdi_tetelek)}")
 
     print("\n5) Tantárgyi átlagok havi bontással (/api/atlagok, Kaneo #39)")
     atl = get_json("/api/atlagok?diak=Sulyos")

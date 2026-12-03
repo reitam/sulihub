@@ -42,6 +42,35 @@ from views_common import (
 
 bp = make_bp("exports")
 
+
+def _keyword_match(text: str, keyword: str) -> bool:
+    """A kulcsszó önálló szóként/szókezdettel illeszkedik (nem részszövegként).
+
+    Az `intő` így nem találja meg az `érintő` szót; a ragozott alakokat
+    (`intőt`, `megrovást`, `figyelmeztetéssel`) viszont igen.
+    """
+    return re.search(r"(?<!\w)" + re.escape(keyword) + r"\w*", text) is not None
+
+
+def note_category(tipus, cim, tartalom, keywords) -> str | None:
+    """Egy feljegyzés zsebpénz-kategóriája.
+
+    A **cím+tartalmat** vizsgáljuk, szóhatárral. A KRÉTA-típust szándékosan
+    nem használjuk plusz levonásra: a hírlevél/kérdőív típusa „Elektronikus
+    üzenet” lehet, és a szövegben előforduló „érintő” nem számíthat „intő”-nek
+    (Kaneo #188). A valódi „intő”, „megrovás”, „figyelmeztetés” önálló szóként
+    továbbra is levon.
+    """
+    source = f"{cim or ''} {tartalom or ''}".strip().lower()
+    if not source:
+        return None
+    for cat, kw_list in (keywords or {}).items():
+        for kw in kw_list or []:
+            needle = str(kw or "").strip().lower()
+            if needle and _keyword_match(source, needle):
+                return cat
+    return None
+
 _PDF_FONT_REG = "KretaHU"
 _PDF_FONT_BOLD = "KretaHU-Bold"
 _PDF_SERIF_REG = "KretaHU-Serif"
@@ -564,20 +593,18 @@ def compute_zsebpenz_statisztika(diak="", kezdo_datum="", zaro_datum="", tanev_s
             if zaro_datum and norm_d > zaro_datum:
                 continue
 
-        text = f"{r['cim'] or ''} {r['tartalom'] or ''}".lower()
-
-        for cat, kw_list in keywords.items():
-            if any(kw in text for kw in kw_list):
-                counts[cat] += 1
-                jutalom = rewards.get(cat, 0) if rewards_enabled else 0
-                teteles_lista.append({
-                    "datum": r["bej_datum"],
-                    "diak_nev": r["diak_nev"] or "",
-                    "tipus": "Feljegyzés",
-                    "megnevezes": cat_names.get(cat, "Feljegyzés"),
-                    "reszletek": f"{r['cim'] or ''} {r['tartalom'] or ''}".strip(),
-                    "osszeg": jutalom
-                })
+        cat = note_category(r["tipus"], r["cim"], r["tartalom"], keywords)
+        if cat:
+            counts[cat] += 1
+            jutalom = rewards.get(cat, 0) if rewards_enabled else 0
+            teteles_lista.append({
+                "datum": r["bej_datum"],
+                "diak_nev": r["diak_nev"] or "",
+                "tipus": "Feljegyzés",
+                "megnevezes": cat_names.get(cat, "Feljegyzés"),
+                "reszletek": f"{r['cim'] or ''} {r['tartalom'] or ''}".strip(),
+                "osszeg": jutalom
+            })
 
     kifizetve = False
     if diak and kezdo_datum and zaro_datum:
@@ -696,7 +723,7 @@ def _load_kifizetesek_rows(diak="", tanev_szuro=None):
                 "megjegyzes": megj,
             })
 
-        f_query = ("SELECT diak_nev, bej_datum, cim, tartalom"
+        f_query = ("SELECT diak_nev, bej_datum, tipus, cim, tartalom"
                    " FROM esemenyek WHERE esemeny_tipus = 'Feljegyzés'")
         f_params = []
         if diak:
@@ -706,16 +733,15 @@ def _load_kifizetesek_rows(diak="", tanev_szuro=None):
             f_query += " AND tanev = ?"
             f_params.append(tanev_szuro)
         for r in conn.execute(f_query, f_params).fetchall():
-            text = f"{r['cim'] or ''} {r['tartalom'] or ''}".lower()
-            for cat, kw_list in keywords.items():
-                if any(kw in text for kw in kw_list):
-                    teteles_rows.append({
-                        "datum": r["bej_datum"] or "",
-                        "diak_nev": r["diak_nev"] or "",
-                        "osszeg": rewards.get(cat, 0),
-                        "kategoria": cat_names.get(cat, "Feljegyzés"),
-                        "megjegyzes": f"{r['cim'] or ''} {r['tartalom'] or ''}".strip(),
-                    })
+            cat = note_category(r["tipus"], r["cim"], r["tartalom"], keywords)
+            if cat:
+                teteles_rows.append({
+                    "datum": r["bej_datum"] or "",
+                    "diak_nev": r["diak_nev"] or "",
+                    "osszeg": rewards.get(cat, 0),
+                    "kategoria": cat_names.get(cat, "Feljegyzés"),
+                    "megjegyzes": f"{r['cim'] or ''} {r['tartalom'] or ''}".strip(),
+                })
         teteles_rows.sort(key=lambda x: (x["datum"], x["diak_nev"]), reverse=True)
     except sqlite3.Error:
         pass

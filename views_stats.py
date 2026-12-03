@@ -17,6 +17,7 @@ from kreta_felhasznalok import diak_szuro
 import kreta_orarend_valtozas
 import kreta_tanev
 from kreta_db import get_db_connection, get_meta, set_meta
+from kreta_exports import note_category
 from kreta_paths import DB_FILE
 from kreta_settings import load_config
 from views_common import (
@@ -155,14 +156,13 @@ def api_dashboard():
             if val in (1, 2, 3, 4, 5):
                 total += rewards.get(f"jegy_{val}", 0)
         cursor.execute(
-            "SELECT cim, tartalom FROM esemenyek"
+            "SELECT tipus, cim, tartalom FROM esemenyek"
             " WHERE diak_nev = ? AND esemeny_tipus = 'Feljegyzés'" + tanev_clause,
             (nev,) + tanev_vals)
         for r in cursor.fetchall():
-            text = f"{r['cim'] or ''} {r['tartalom'] or ''}".lower()
-            for cat, kw_list in keywords.items():
-                if any(kw in text for kw in kw_list):
-                    total += rewards.get(cat, 0)
+            cat = note_category(r["tipus"], r["cim"], r["tartalom"], keywords)
+            if cat:
+                total += rewards.get(cat, 0)
         return total
 
     def kifizetett_osszeg(nev):
