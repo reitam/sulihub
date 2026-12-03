@@ -189,22 +189,24 @@ A push/digest címzése a fiók láthatóságát követi (séma **v10**).
 - **Adatmodell:** `felhasznalok.ntfy_topic` (egyéni téma, gyereknél),
   `hiba_topic` (admin hibariasztás-témája), valamint `ertesites_sync` és
   `ertesites_digest` kapcsolók (minden fióknál, alap: be).
-- **Címzés:** a `config.json` `NTFY.TOPIC` a **globális** téma (szülő/admin
-  digest/sync); a gyerek-fiók saját témát állít be. A digest gyerekenként készül:
-  a gyerek a sajátját a saját témájára kapja, a szülő/admin a globális témára
-  (minden gyerekét). A sync-push gyerekenként csak a saját deltát tartalmazza.
+- **Címzés:** a szerver `.env`-jében megadott `NTFY_TOPIC` a **globális** téma
+  (szülő/admin digest/sync); a gyerek-fiók saját témát állít be. A digest
+  gyerekenként készül: a gyerek a sajátját a saját témájára kapja, a szülő/admin
+  a globális témára (minden gyerekét). A sync-push gyerekenként csak a saját
+  deltát tartalmazza. A régi `config.json` `NTFY` blokkja csak visszaesés.
 - **Kapcsolók:** mindenki a `/ertesitesek` oldalon állítja a sync/digest kérést;
   ha a szülő/admin mindkettőt kikapcsolja, a globális témára nem megy üzenet.
-- **Hibariasztás (#175):** **csak az admin** kapja, a saját `hiba_topic`-jára
-  (az Értesítések oldalon állítható). A szülő globális témája és a gyerekek nem
-  kapnak hiba-riasztást. Ha nincs admin hiba-téma, hiba esetén nem megy push
+- **Hibariasztás (#175):** **csak az admin** kapja, a szerver `.env`-jében
+  megadott `NTFY_ERROR_TOPIC`-ra (a felület csak jelzi; a régi fiók-szintű
+  `hiba_topic` visszaesés, ha nincs env). A szülő globális témája és a gyerekek
+  nem kapnak hiba-riasztást. Ha nincs beállítva, hiba esetén nem megy push
   (az oldal figyelmeztet).
 - **UI:** `/ertesitesek` — gyerek: saját téma (beállítás/generálás/törlés, másolás,
-  teszt); szülő/admin: globális téma + a gyerekek témái read-only, saját
-  kapcsolók; admin: külön hibariasztás-téma + hiba-teszt. API:
-  `PUT /api/ertesitesek`, `PUT /api/ertesitesek/tema`,
-  `POST /api/ertesitesek/teszt`, admin-only `PUT /api/ertesitesek/hiba-tema`,
-  `POST /api/ertesitesek/hiba-teszt`; kikapcsolt fiók-módban az oldal 404.
+  teszt); szülő/admin: a globális téma read-only + a gyerekek témái read-only,
+  saját kapcsolók; admin: a hibariasztás-téma **állapota** (env) + hiba-teszt.
+  API: `PUT /api/ertesitesek`, `PUT /api/ertesitesek/tema`,
+  `POST /api/ertesitesek/teszt`; a régi admin `hiba-tema` végpont örökölt;
+  kikapcsolt fiók-módban az oldal 404.
 - **Biztonság:** a téma neve titok (128 bites véletlen, `sulihub-…`), egyedi
   fiókonként, nem lehet a globális téma; a gyerek nem láthatja más témáját, a
   szülő/admin igen. A téma naplóba nem kerül.
@@ -231,9 +233,10 @@ kikapcsolt fiók-módban (mint a Fiókok oldal) 404.
 - **Szinkron:** `SCHEDULER` (ki/be, intervallum, időablak, elavultság-riasztás),
   `SCRAPE_MESSAGES`, `SZUNET_AKTIV` és a `SYNC_SZUNET` listaszerkesztője
   (név, kezdő/záró ISO dátum, napi szinkron + idő; átfedésre figyelmeztet).
-- **Értesítések:** a globális `NTFY` (téma, kiszolgáló, új-adat push, nevek) és a
-  `DIGEST` (ki/be, idő, nevek); teszt push gomb. Ha egy értéket a `.env` rögzít,
-  a mező letiltva jelzi („környezeti változó írja felül”).
+- **Értesítések:** a globális ntfy-csatorna **állapota** (téma, kiszolgáló,
+  push-kapcsolók, admin hibariasztás-téma) — ezek a szerver `.env`-jében élnek
+  (`NTFY_*`), a felület csak jelzi; az esti összefoglaló (`DIGEST`) és a teszt
+  push innen állítható.
 - **Jutalmak:** `ENABLE_REWARDS`, a `REWARDS` összegek és a `KEYWORDS` listák.
 - **Naptár:** `CALENDAR` (időzóna, emlékeztető, eseményhossz).
 - **Rendszer:** read-only verzió, séma, DB-méret, utolsó szinkron, fiók-mód
@@ -1052,10 +1055,11 @@ változók felülírhatják őket. Elsőbbség:
 | `KRETA_HOST` / `KRETA_PORT` / `KRETA_DEBUG` | `127.0.0.1` / `5000` / ki | Web szerver |
 | `KRETA_SERVER` | `flask` | `waitress` = produkciós szerver (a compose így indítja) |
 | `KRETA_WAITRESS_THREADS` | `8` | Kiszolgáló szálak |
-| `NTFY_TOPIC` | *(üres)* | ntfy topic **vagy teljes URL** — üresen nincs értesítés (config.json `NTFY.TOPIC` is lehet, az env erősebb) |
-| `NTFY_URL` | `https://ntfy.sh` | ntfy szerver (config.json `NTFY.URL` is lehet) |
-| `NTFY_NOTIFY_NEW` | `1` | Új információ esetén küldjön-e push-t (config.json `NTFY.NOTIFY_NEW`; a régi `NOTIFY_SUCCESS` is elfogadott). A hibariasztás ettől független |
-| `NTFY_INCLUDE_NAMES` | `0` | Diáknevek a push-ban (config.json `NTFY.INCLUDE_NAMES`) |
+| `NTFY_TOPIC` | *(üres)* | **A globális ntfy-téma egyetlen helye** (vagy teljes URL); üresen nincs globális értesítés. A régi `config.json` `NTFY.TOPIC` csak visszaesés |
+| `NTFY_URL` | `https://ntfy.sh` | ntfy kiszolgáló (env; a config `NTFY.URL` visszaesés) |
+| `NTFY_NOTIFY_NEW` | `1` | Új információ esetén küldjön-e push-t (a régi `NTFY_NOTIFY_SUCCESS` is elfogadott). A hibariasztás ettől független |
+| `NTFY_INCLUDE_NAMES` | `0` | Diáknevek a push-ban |
+| `NTFY_ERROR_TOPIC` | *(üres)* | Az **admin** hibariasztás-témája; ha üres, hiba esetén nincs push. A régi fiók-szintű `hiba_topic` visszaesés |
 | `KRETA_LOG_MAX_BYTES` / `_BACKUP_COUNT` | `1000000` / `2` | Napló rotáció |
 | `KRETA_SQLITE_WAL` | `0` | WAL mód (a FUSE kötet miatt alapból ki) |
 | `KRETA_SYNC_MIN_RATIO` | `0.5` | Adatvédelmi küszöb a teljes cserés mentésnél (lásd 3.2.2); `0` = kikapcsolva |
@@ -1077,7 +1081,8 @@ listája**: azt a felület atomikusan a `config.json`-ba írja (titkok + `.bak`)
 | Beállítás | Felületen | Tárolás |
 |---|---|---|
 | `SCHEDULER`, `SZUNET_AKTIV`, `SYNC_SZUNET`, `SCRAPE_MESSAGES` | Szinkron fül | `app_meta` |
-| `NTFY`, `DIGEST` | Értesítések fül | `app_meta` (a digest saját kulcsa: `digest_settings`) |
+| `NTFY` (globális: téma, URL, kapcsolók, hibariasztás) | csak **állapotjelzés** | **env** (`NTFY_*`); a config csak visszaesés |
+| `DIGEST` | Értesítések fül | `app_meta` (`digest_settings`) |
 | `ENABLE_REWARDS`, `REWARDS`, `KEYWORDS` | Jutalmak fül | `app_meta` |
 | `CALENDAR` | Naptár fül | `app_meta` |
 | `ORAREND_SZINEK` | Órarend fül „Színek” ablaka | `app_meta` |

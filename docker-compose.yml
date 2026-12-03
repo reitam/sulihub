@@ -31,6 +31,7 @@ services:
       - NTFY_NOTIFY_NEW
       - NTFY_NOTIFY_SUCCESS
       - NTFY_INCLUDE_NAMES
+      - NTFY_ERROR_TOPIC
       # App-szintű beállítások — KIZÁRÓLAG konténerbeli, fix értékek!
       # (A .env-be SOHA ne kerüljön DATA_DIR / BACKUP_DIR / KRETA_DATA_DIR
       #  host-útvonal: az a RabbitApp 2026-10-27-i „üres db” incidensét okozta.

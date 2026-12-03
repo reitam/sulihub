@@ -6,6 +6,8 @@ Az oldal és az API-k a #171 szerep-kapuja alatt élnek (`ADMIN_UTAK`): csak
 admin érheti el, és kikapcsolt fiók-módban 404. A tényleges logika és a
 validáció a `kreta_beallitasok.py`-ban van; ez a modul csak a HTTP-réteg.
 """
+import os
+
 import kreta_beallitasok
 import kreta_digest
 import kreta_felhasznalok
@@ -40,6 +42,17 @@ def beallitasok_page():
     )
 
 
+def _ntfy_info() -> dict:
+    """A globális ntfy állapota (env-only; a felület csak jelzi)."""
+    return {
+        "topic_set": bool(kreta_beallitasok.get("NTFY.TOPIC", "")),
+        "url": kreta_beallitasok.get("NTFY.URL", "https://ntfy.sh"),
+        "notify_new": bool(kreta_beallitasok.get("NTFY.NOTIFY_NEW", True)),
+        "include_names": bool(kreta_beallitasok.get("NTFY.INCLUDE_NAMES", False)),
+        "error_topic_set": bool(os.environ.get("NTFY_ERROR_TOPIC", "").strip()),
+    }
+
+
 @bp.get("/api/beallitasok")
 def api_beallitasok_get():
     return jsonify({
@@ -49,7 +62,7 @@ def api_beallitasok_get():
         "rendszer": kreta_beallitasok.rendszer_info(),
         "backupok": kreta_beallitasok.backupok(),
         "digest": _digest_settings(),
-        "ntfy_teszt": bool(kreta_beallitasok.get("NTFY.TOPIC", "")),
+        "ntfy": _ntfy_info(),
     })
 
 

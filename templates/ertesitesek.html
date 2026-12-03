@@ -116,30 +116,29 @@
     <h6 class="fw-semibold mb-2 mt-3">Hibariasztások (csak admin)</h6>
     <p class="text-muted small mb-2">
         A szinkronhiba/token-lejárat riasztások ide mennek — a szülő nem kapja meg őket.
+        A téma a szerver <code>.env</code>-jében él (<code>NTFY_ERROR_TOPIC</code>), a felület csak jelzi.
     </p>
-    {% if not hiba_tema %}
-    <div class="alert alert-warning py-2 px-3 small">
-        Nincs beállítva hibariasztás-téma: hiba esetén most nem megy push.
-    </div>
-    {% endif %}
-    <div class="input-group mb-2">
-        <input class="form-control" id="hibaTema" value="{{ hiba_tema }}"
-               placeholder="pl. sulihub-hiba-tema" autocomplete="off" spellcheck="false">
-        <button class="btn btn-outline-secondary" type="button" id="ujHibaTema" title="Új véletlen téma">
-            <i class="fa-solid fa-rotate"></i>
-        </button>
-        <button class="btn btn-outline-secondary" type="button" id="masolHibaTema" title="Másolás">
-            <i class="fa-solid fa-copy"></i>
-        </button>
-    </div>
-    <div class="d-flex gap-2 mb-2">
-        <button class="btn btn-primary btn-sm" type="button" id="mentHibaTema">
-            <i class="fa-solid fa-floppy-disk me-1"></i>Téma mentése
-        </button>
+    {% if hiba_tema %}
+    <div class="d-flex align-items-center gap-2 mb-2 flex-wrap">
+        <span class="badge {{ 'text-bg-success' if hiba_tema_env else 'text-bg-warning' }}">
+            {{ 'env' if hiba_tema_env else 'örökölt fiók-beállítás' }}
+        </span>
+        <span class="tema-kod">{{ hiba_tema }}</span>
         <button class="btn btn-outline-secondary btn-sm" type="button" id="hibaTesztGomb">
             <i class="fa-solid fa-paper-plane me-1"></i>Hiba-teszt
         </button>
     </div>
+    {% if not hiba_tema_env %}
+    <div class="alert alert-warning py-2 px-3 small">
+        Ez még a fiók régi beállítása. Tedd át a szerver <code>.env</code>-jébe
+        <code>NTFY_ERROR_TOPIC</code> néven; utána a felület csak az env-értéket mutatja.
+    </div>
+    {% endif %}
+    {% else %}
+    <div class="alert alert-warning py-2 px-3 small">
+        Nincs beállítva hibariasztás-téma (<code>NTFY_ERROR_TOPIC</code>): hiba esetén most nem megy push.
+    </div>
+    {% endif %}
     {% else %}
     <p class="text-muted small mt-3 mb-0">
         A hibariasztásokat az admin kapja; a szülői téma csak a digest/sync üzeneteket kapja.

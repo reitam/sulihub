@@ -92,29 +92,31 @@ def config_fiokok(be=True):
 
 
 print("1) Elsőbbség: env > felület > config > alapérték")
-ok(kb.get("NTFY.TOPIC") == "config-tema", "config-érték él alapból")
-ok(kb.get_ertekek()["NTFY.TOPIC"]["forras"] == "config", "a forrás: config")
+ok(kb.get("NTFY.TOPIC") == "config-tema", "a globális ntfy a configból él (örökölt)")
+ok("NTFY.TOPIC" not in kb.get_ertekek(),
+   "a globális ntfy nem kerül a felületi értékek közé (env-only)")
 ok(kb.get("ENABLE_REWARDS") is True and
    kb.get_ertekek()["ENABLE_REWARDS"]["forras"] == "default",
    "hiányzó kulcs → alapérték")
 
-hibak, _ = kb.mentes({"NTFY.TOPIC": "ui-tema", "SCHEDULER.INTERVAL_MINUTES": 60})
+hibak, _ = kb.mentes({"SCHEDULER.INTERVAL_MINUTES": 60})
 ok(not hibak, f"felületi mentés sikerült ({hibak})")
-ok(kb.get("NTFY.TOPIC") == "ui-tema", "a felületi érték érvényesül")
-ok(kreta.load_config()["NTFY"]["TOPIC"] == "ui-tema",
-   "a load_config() is a felületi értéket adja (minden fogyasztónak)")
-ok(kb.get_ertekek()["NTFY.TOPIC"]["forras"] == "ui", "a forrás: ui")
+ok(kb.get("SCHEDULER.INTERVAL_MINUTES") == 60, "a felületi érték érvényesül")
+ok(kb.get_ertekek()["SCHEDULER.INTERVAL_MINUTES"]["forras"] == "ui", "a forrás: ui")
+
+hibak, _ = kb.mentes({"NTFY.TOPIC": "ui-tema"})
+ok(hibak and "környezeti" in hibak[0],
+   f"a globális ntfy csak env-ből állítható: {hibak}")
 
 os.environ["NTFY_TOPIC"] = "env-tema"
-ok(kb.get("NTFY.TOPIC") == "env-tema", "az env erősebb a felületnél")
-ok(kb.get_ertekek()["NTFY.TOPIC"]["forras"] == "env", "a forrás: env")
+ok(kb.get("NTFY.TOPIC") == "env-tema", "az env adja a globális ntfy-t")
 ok(kreta.ntfy_topic() == "env-tema", "az app dinamikus gettere is az env-et adja")
 os.environ.pop("NTFY_TOPIC")
-ok(kb.get("NTFY.TOPIC") == "ui-tema", "env nélkül ismét a felületi érték")
+ok(kb.get("NTFY.TOPIC") == "config-tema", "env nélkül a (örökölt) config értéke")
 
-kb.visszaallitas("NTFY.TOPIC")
-ok(kb.get("NTFY.TOPIC") == "config-tema" and
-   kb.get_ertekek()["NTFY.TOPIC"]["forras"] == "config",
+kb.visszaallitas("SCHEDULER.INTERVAL_MINUTES")
+ok(kb.get("SCHEDULER.INTERVAL_MINUTES") == 180 and
+   kb.get_ertekek()["SCHEDULER.INTERVAL_MINUTES"]["forras"] == "config",
    "„Alapértékre” → vissza a config-értékre")
 
 print("\n2) Validáció")
@@ -158,11 +160,11 @@ ok(kreta.scheduler_config()["enabled"] is True and
    kreta.scheduler_config()["interval_minutes"] == 30,
    "az ütemező a felületi értéket látja")
 ok(kreta.szunet_config() == [], "a SZUNET_AKTIV=false üres szünetlistát ad")
-kb.mentes({"NTFY.TOPIC": "dinamikus-tema"})
+os.environ["NTFY_TOPIC"] = "dinamikus-tema"
 ok(kreta.ntfy_topic() == "dinamikus-tema" and
    kreta._ntfy_target()[1] == "dinamikus-tema",
-   "az ntfy getterek restart nélkül követik a mentést")
-kb.visszaallitas("NTFY.TOPIC")
+   "az ntfy getterek restart nélkül követik az env-értéket")
+os.environ.pop("NTFY_TOPIC")
 kb.visszaallitas("SZUNET_AKTIV")
 
 print("\n4) Diákok (config.json írás)")

@@ -176,7 +176,10 @@ try:
         print("\n4) Értesítések és Rendszer fül")
         page.click("#tab-ertesites-gomb")
         page.wait_for_timeout(400)
-        ok(page.input_value("#ntfyTopic") == "ui-teszt-tema", "a téma a configból jön")
+        ok(page.query_selector("#ntfyTopic") is None,
+           "a globális ntfy mező már nincs a felületen (env-only)")
+        ok("NTFY_TOPIC" in page.inner_text("#pane-ertesites"),
+           "az env-információ látszik az Értesítések fülön")
         page.click("#tab-rendszer-gomb")
         page.wait_for_timeout(600)
         ok("2.14.0-ui" in page.inner_text("#rendszerInfo"), "a verzió látszik a Rendszer fülön")

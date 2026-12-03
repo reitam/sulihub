@@ -332,8 +332,9 @@ def ertesitesek_page():
         "ertesitesek.html",
         felhasznalo=user,
         fiok_tema=(user.get("ntfy_topic") or "").strip(),
-        hiba_tema=((user.get("hiba_topic") or "").strip()
+        hiba_tema=((ntfy_error_topic() or (user.get("hiba_topic") or "").strip())
                    if user["szerep"] == "admin" else ""),
+        hiba_tema_env=bool(ntfy_error_topic()),
         globalis_tema=_ntfy_target()[1] if ntfy_topic() else "",
         gyerekek=gyerekek,
         app_version=get_app_version(),
@@ -430,9 +431,9 @@ def api_ertesitesek_hiba_teszt():
         return jsonify({"error": "Bejelentkezés szükséges."}), 401
     if user["szerep"] != "admin":
         return jsonify({"error": "Csak admin küldhet hibariasztás-tesztet."}), 403
-    cel = str(user.get("hiba_topic") or "").strip()
+    cel = ntfy_error_topic() or str(user.get("hiba_topic") or "").strip()
     if not cel:
-        return jsonify({"error": "Nincs beállított hibariasztás-téma."}), 400
+        return jsonify({"error": "Nincs beállított hibariasztás-téma (NTFY_ERROR_TOPIC)."}), 400
     if not send_notification(
             "SuliHub – hiba-teszt",
             "Ez egy teszt hibariasztás. Ha látod, a hibaértesítés működik.",
@@ -1216,13 +1217,26 @@ def _gyerek_cimzett(diak, tipus):
     return ""
 
 
-def _hiba_cimzett():
-    """Hibariasztás: **csak admin** (Kaneo #175).
+def ntfy_error_topic():
+    """Az admin hibariasztás-témája: **env** `NTFY_ERROR_TOPIC` (Kaneo #172).
 
-    A szülő és az admin közös globális témája nem kap hibariasztást; az adminnak
-    külön `hiba_topic`-ja van (ha nincs beállítva, nincs hiba-push). Nyitott
-    módban (nincs fiók) a régi viselkedés: globális téma.
+    A globális ntfy-beállítások (téma, kiszolgáló, kapcsolók, hibariasztás)
+    egy helyen, a szerver `.env`-jében élnek; a felület ezeket nem szerkeszti.
+    A fiókonkénti gyerek-téma marad a DB/UI alatt.
     """
+    return os.environ.get("NTFY_ERROR_TOPIC", "").strip()
+
+
+def _hiba_cimzett():
+    """Hibariasztás: **csak admin** (Kaneo #175), elsődlegesen env-témára.
+
+    Elsőbbség: `NTFY_ERROR_TOPIC` env → (örökölt) admin fiók `hiba_topic` mező.
+    Ha egyik sincs, hiba esetén nincs push. Nyitott módban (nincs fiók) a régi
+    viselkedés: a globális téma.
+    """
+    tema = ntfy_error_topic()
+    if tema:
+        return tema
     if (not kreta_felhasznalok.fiokok_engedelyezve()
             or not kreta_felhasznalok.has_active_users()):
         return ntfy_topic()

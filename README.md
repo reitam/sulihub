@@ -203,14 +203,14 @@ A fejléc fiók-menüjének **Értesítések** pontja (`/ertesitesek`) mindenkin
 - **Gyerek:** saját ntfy-témát adhat meg (vagy generálhat), és **csak a saját**
   eseményeiről kap digestet és „új adatok” push-t. A témát az admin és a szülő is
   látja (de csak a gyerek állíthatja).
-- **Szülő/admin:** a `config.json` `NTFY.TOPIC` **globális** témáját használja;
-  a gyerekek témái read-only listában látszanak.
+- **Szülő/admin:** a szerver `.env`-jében megadott **globális** témát használja
+  (`NTFY_TOPIC`); a gyerekek témái read-only listában látszanak.
 - **Mindenki** külön kapcsolhatja a **sync** (új adatok) és a **digest** (esti
   összefoglaló) üzeneteket.
-- **Hibariasztás** (szinkronhiba, token-lejárat) **csak az adminhoz** megy, külön
-  **hibariasztás-témára** (az Értesítések oldalon állítható be); a szülő és a
-  gyerekek nem kapják meg. Ha nincs beállítva admin hiba-téma, hiba esetén nem
-  megy push (az oldal figyelmeztet).
+- **Hibariasztás** (szinkronhiba, token-lejárat) **csak az adminhoz** megy, a
+  szerver `.env`-jében megadott külön **hibariasztás-témára** (`NTFY_ERROR_TOPIC`);
+  a szülő és a gyerekek nem kapják meg. Ha nincs beállítva, hiba esetén nem megy
+  push. A felület ezt csak jelzi (a régi fiók-szintű `hiba_topic` visszaesés).
 - A téma neve **titok**: hosszú, véletlen; az ntfy appban erre a névre kell
   feliratkozni. A „Teszt üzenet” gombbal ellenőrizhető.
 
@@ -227,8 +227,9 @@ gyűjti a napi üzemeltetést — a `config.json` szerkesztése nélkül:
   admin védve.
 - **Szinkron:** ütemezés (intervallum, időablak, elavultság-riasztás),
   üzenet-szinkron kapcsoló és a tanítási szünetek listaszerkesztője.
-- **Értesítések:** globális ntfy-téma/kiszolgáló, az esti összefoglaló és
-  teszt push; ha a `.env` felülír egy értéket, a mező jelzi.
+- **Értesítések:** a globális ntfy-csatorna **állapota** (téma, kiszolgáló,
+  push-kapcsolók, hibariasztás-téma) — ezek a szerver `.env`-jében élnek, a felület
+  csak jelzi; az esti összefoglaló és a teszt push innen állítható.
 - **Jutalmak:** összegek és kategóriánkénti kulcsszavak.
 - **Naptár:** időzóna, emlékeztető és eseményhossz.
 - **Rendszer:** verzió, séma, DB-méret, utolsó szinkron, a `config.json`

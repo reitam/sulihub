@@ -97,6 +97,15 @@ ENV_KULCSOK = {
 }
 _TRUE = ("1", "true", "yes", "on", "igen")
 
+# A globális ntfy **kizárólag** környezeti változókból él (Kaneo #172): a
+# kiszolgáló, a globális téma, a push-kapcsolók és az admin hibariasztás-téma
+# telepítési/üzemeltetési adat. A felület ezeket nem szerkeszti (a fiókonkénti
+# gyerek-téma marad a DB/UI alatt). A config.json `NTFY` blokkja csak örökölt
+# visszaesés (a getterek továbbra is olvassák, ha nincs env).
+ENV_ONLY = {
+    "NTFY.TOPIC", "NTFY.URL", "NTFY.NOTIFY_NEW", "NTFY.INCLUDE_NAMES",
+}
+
 _TOPIC_RE = re.compile(r"^[A-Za-z0-9_-]{3,64}$")
 _SAJAT_BAK_RE = re.compile(r"^config\.json\.bak-\d{8}-\d{6}(-\d+)?$")
 _BAK_NEV_RE = re.compile(r"^config\.json\.bak-[A-Za-z0-9._-]+$")
@@ -193,11 +202,17 @@ def get(path: str, default=None):
 
 
 def get_ertekek() -> dict:
-    """A felületnek: minden beállítás + honnan jön az érték."""
+    """A felületnek: minden beállítás + honnan jön az érték.
+
+    Az `ENV_ONLY` (globális ntfy) kulcsok **nem** kerülnek a válaszba: azokat a
+    felület nem szerkeszti, a szerver `.env`-je adja.
+    """
     cfg = load_config()
     overrides = get_overrides()
     out = {}
     for path in SPEC:
+        if path in ENV_ONLY:
+            continue
         ertek, forras = _ertek_es_forras(path, cfg, overrides)
         out[path] = {"ertek": ertek, "forras": forras}
     return out
@@ -323,6 +338,9 @@ def mentes(ertekek: dict, torles=(), ki: str | None = None):
     for path, value in (ertekek or {}).items():
         if path not in SPEC:
             hibak.append(f"Ismeretlen beállítás: {path}")
+            continue
+        if path in ENV_ONLY:
+            hibak.append(f"„{path}”: ez a beállítás csak környezeti változóval adható meg.")
             continue
         norm, h, f = _normalizal(path, value)
         hibak.extend(h)
