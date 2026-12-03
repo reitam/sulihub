@@ -43,13 +43,13 @@ def beallitasok_page():
 
 
 def _ntfy_info() -> dict:
-    """A globális ntfy állapota (env-only; a felület csak jelzi)."""
+    """A globális ntfy **tényleges** értékei (env-only; a felület csak megjeleníti)."""
     return {
-        "topic_set": bool(kreta_beallitasok.get("NTFY.TOPIC", "")),
+        "topic": str(kreta_beallitasok.get("NTFY.TOPIC", "") or ""),
         "url": kreta_beallitasok.get("NTFY.URL", "https://ntfy.sh"),
         "notify_new": bool(kreta_beallitasok.get("NTFY.NOTIFY_NEW", True)),
         "include_names": bool(kreta_beallitasok.get("NTFY.INCLUDE_NAMES", False)),
-        "error_topic_set": bool(os.environ.get("NTFY_ERROR_TOPIC", "").strip()),
+        "error_topic": os.environ.get("NTFY_ERROR_TOPIC", "").strip(),
     }
 
 

@@ -180,6 +180,8 @@ try:
            "a globális ntfy mező már nincs a felületen (env-only)")
         ok("NTFY_TOPIC" in page.inner_text("#pane-ertesites"),
            "az env-információ látszik az Értesítések fülön")
+        ok("ui-teszt-tema" in page.inner_text("#ntfyEnvInfo"),
+           "a kártya a tényleges témaértéket mutatja")
         page.click("#tab-rendszer-gomb")
         page.wait_for_timeout(600)
         ok("2.14.0-ui" in page.inner_text("#rendszerInfo"), "a verzió látszik a Rendszer fülön")

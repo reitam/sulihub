@@ -122,8 +122,6 @@ ok(kb.get("SCHEDULER.INTERVAL_MINUTES") == 180 and
 print("\n2) Validáció")
 hibak, _ = kb.mentes({"SCHEDULER.INTERVAL_MINUTES": 1})
 ok(hibak and "5" in hibak[0], f"túl kicsi intervallum elutasítva: {hibak}")
-hibak, _ = kb.mentes({"NTFY.TOPIC": "van benne szóköz"})
-ok(hibak, f"érvénytelen ntfy-téma elutasítva: {hibak}")
 hibak, _ = kb.mentes({"CALENDAR.TIMEZONE": "Mars/Base"})
 ok(hibak, f"ismeretlen időzóna elutasítva: {hibak}")
 hibak, _ = kb.mentes({"SYNC_SZUNET": [{"nev": "Rossz", "kezdo": "2026-12-01",
@@ -297,6 +295,8 @@ ok(all("password" not in d for d in adat.get("diakok") or []),
 ok("SCHEDULER.ENABLED" in (adat.get("ertekek") or {}), "a beállítás-kulcsok benne vannak")
 ok((adat.get("rendszer") or {}).get("verzio") == "2.14.0-test",
    "a rendszer-információ a verziót adja")
+ok((adat.get("ntfy") or {}).get("topic") == "config-tema",
+   "a ntfy-állapotkártya a tényleges témát adja")
 ok("config.json" in json.dumps(adat.get("backupok") or []), "a .bak lista is benne van")
 
 res = client.put("/api/beallitasok", json={"ertekek": {"REWARDS.jegy_5": 750}})

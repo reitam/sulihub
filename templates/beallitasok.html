@@ -876,11 +876,11 @@
             kitolt(adat.ertekek);
             const n = adat.ntfy || {};
             $('ntfyEnvInfo').innerHTML =
-                ntfySor('Téma', n.topic_set ? 'beállítva (env)' : 'nincs beállítva', !!n.topic_set)
+                ntfySor('Téma', n.topic || 'nincs beállítva', !!n.topic)
                 + ntfySor('Kiszolgáló', n.url || '–', true)
                 + ntfySor('Új adat push', n.notify_new ? 'be' : 'ki', !!n.notify_new)
                 + ntfySor('Diáknevek', n.include_names ? 'benne' : 'nincs', true)
-                + ntfySor('Hibariasztás téma', n.error_topic_set ? 'beállítva (env)' : 'nincs', !!n.error_topic_set);
+                + ntfySor('Hibariasztás téma', n.error_topic || 'nincs beállítva', !!n.error_topic);
             DIAKOK = adat.diakok || [];
             diakokRender();
             szunetekBetolt((adat.ertekek['SYNC_SZUNET'] || {}).ertek);
