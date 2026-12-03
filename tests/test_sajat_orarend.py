@@ -71,6 +71,13 @@ ok(row.get("ervenyes_tol") == "2026-09-01" and row.get("ervenyes_ig") == "2027-0
 series_id = row.get("id")
 ok(bool(series_id), "a sorozat kapott id-t")
 
+print("\n2b) A Ma fül is mutatja a saját órát")
+res = client.get("/api/ma", query_string={"diak": "Teszt Elek", "datum": "2026-11-04"})
+ma_orak = (res.get_json() or {}).get("orak") or []
+sajat_orak = [o for o in ma_orak if o.get("sajat")]
+ok(any(o.get("tantargy") == "Sakk szakkör" for o in sajat_orak),
+   f"a saját óra megjelenik a Ma API-ban: {sajat_orak}")
+
 print("\n3) heti ismétlődés a naptárban")
 code, events = calendar("Teszt Elek", "2026-11-01", "2026-11-30")
 sajat_events = [e for e in events if (e.get("extendedProps") or {}).get("sajat")]

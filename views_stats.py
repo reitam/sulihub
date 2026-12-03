@@ -15,6 +15,7 @@ from flask import jsonify, request
 from kreta_felhasznalok import diak_szuro
 
 import kreta_orarend_valtozas
+import kreta_sajat_orarend
 import kreta_tanev
 from kreta_db import get_db_connection, get_meta, set_meta
 from kreta_exports import note_category
@@ -536,6 +537,40 @@ def api_ma():
     valasz["holnapi_orak"] = _ma_orak(cursor, holnap.isoformat(), diak)
     _ma_valtozas_ra(valasz["orak"], valt_by_key)
     _ma_valtozas_ra(valasz["holnapi_orak"], valt_by_key)
+
+    # 1b) Saját (kézzel rögzített) órák (Kaneo #55/#189): a Ma fül nap- és
+    # heti nézete is mutassa őket, a Heti Órarendhez hasonlóan.
+    try:
+        for nap_str, cel in ((datum, valasz["orak"]),
+                             (holnap.isoformat(), valasz["holnapi_orak"])):
+            kovetkezo = (date.fromisoformat(nap_str) + timedelta(days=1)).isoformat()
+            for alkalom in kreta_sajat_orarend.expand_occurrences(
+                    conn, diak=diak, start=nap_str, end=kovetkezo):
+                cel.append({
+                    "id": f"sajat-{alkalom['sajat_id']}-{alkalom['datum']}",
+                    "kezdes": alkalom["kezdes"],
+                    "vege": alkalom["vege"],
+                    "tantargy": alkalom["cim"],
+                    "tanar": "",
+                    "terem": alkalom["terem"] or "",
+                    "diak_nev": alkalom["diak_nev"] or "",
+                    "kezdo_idopont": f"{alkalom['datum']}T{alkalom['kezdes']}:00",
+                    "ora_szam": 0,
+                    "kreta_id": "",
+                    "allapot": "",
+                    "helyettes": "",
+                    "sajat": True,
+                    "sajat_id": alkalom["sajat_id"],
+                    "szin": alkalom.get("szin") or "",
+                    "megjegyzes": alkalom.get("megjegyzes") or "",
+                    "valtozasok": [],
+                    "elmarad": False,
+                })
+    except sqlite3.Error as exc:
+        print(f"[Ma] saját órák: {exc}")
+
+    for kulcs in ("orak", "holnapi_orak"):
+        valasz[kulcs].sort(key=lambda o: o.get("kezdes") or "")
 
     # 2) Ma/holnap esedékes házik és számonkérések (a kész jelzővel).
     # A részletek modálhoz a teljes eseménysor kell (leírás, tanár, dátum stb.).
