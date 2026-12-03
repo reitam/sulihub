@@ -3732,20 +3732,22 @@ $(document).ready(function() {
     }
 
     function maOraSor(o, minden) {
-        const nev = (minden && o.diak_nev)
-            ? ` <span class="text-muted">${escapeHtml(o.diak_nev)}</span>` : '';
-        const hely = [o.terem, o.tanar].filter(Boolean).join(' · ');
+        const meta = [];
+        if (minden && o.diak_nev) meta.push(escapeHtml(o.diak_nev));
+        if (o.terem) meta.push(escapeHtml(o.terem));
+        if (o.tanar) meta.push(escapeHtml(o.tanar));
         const tantargy = o.elmarad
             ? `<span class="text-decoration-line-through text-muted">${escapeHtml(o.tantargy)}</span>`
             : `<span>${escapeHtml(o.tantargy)}</span>`;
         const badge = maValtozasBadge(o);
         const reszletek = maValtozasReszletek(o);
-        return `<div class="list-group-item py-1 px-2${o.elmarad ? ' ma-elmarad' : ''}">
-            <div class="d-flex align-items-center gap-2 flex-wrap">
-                <span class="fw-bold me-2">${escapeHtml(o.kezdes)}–${escapeHtml(o.vege)}</span>
-                ${tantargy}${badge}${nev}
-                ${hely ? '<span class="text-muted ms-2">' + escapeHtml(hely) + '</span>' : ''}
-            </div>${reszletek ? '<div class="ms-4">' + reszletek + '</div>' : ''}
+        return `<div class="list-group-item py-1 px-2 ma-ora-sor${o.elmarad ? ' ma-elmarad' : ''}">
+            <div class="ma-ora-ido">${escapeHtml(o.kezdes)}–${escapeHtml(o.vege)}</div>
+            <div class="ma-ora-tartalom">
+                <div class="ma-ora-fej">${tantargy}${badge}</div>
+                ${meta.length ? `<div class="ma-ora-meta">${meta.join(' · ')}</div>` : ''}
+                ${reszletek ? `<div class="ma-ora-valtozas">${reszletek}</div>` : ''}
+            </div>
         </div>`;
     }
 
