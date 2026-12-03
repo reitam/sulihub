@@ -29,7 +29,6 @@ services:
       - NTFY_TOPIC
       - NTFY_URL
       - NTFY_NOTIFY_NEW
-      - NTFY_NOTIFY_SUCCESS
       - NTFY_INCLUDE_NAMES
       - NTFY_ERROR_TOPIC
       # App-szintű beállítások — KIZÁRÓLAG konténerbeli, fix értékek!

@@ -124,6 +124,7 @@ try:
         page.click("#ujDiakBtn")
         page.wait_for_selector("#diakModal.show", timeout=10000)
         ok(page.is_visible("#diakJelszo"), "az új diák modálban van jelszómező")
+        ok(page.is_visible("#diakSzin"), "az új diák modálban van színválasztó")
         page.fill("#diakNev", "UI Diák")
         page.fill("#diakIntezmeny", "iskola")
         page.fill("#diakFelhasznalonev", "uidiak")

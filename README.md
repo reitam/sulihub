@@ -67,11 +67,11 @@ a saját szerveren maradnak.
  hiányzások, igazolások, üzenetek, holnap esedékes), diákonként csoportosítva.
 - **Sikeres, változás nélküli futás:** **nincs push** — a fejléc státuszsávja és a
  Rendszernapló mutatja, hogy lefutott.
-- `NTFY.NOTIFY_NEW` (alap: `true`): az új adat push kikapcsolása; a hibariasztás
- ettől független. A régi `NOTIFY_SUCCESS` kulcsot is elfogadja.
+- `NTFY_NOTIFY_NEW` (env, alap: `1`): az új adat push kikapcsolása; a hibariasztás
+ ettől független.
 - Az ntfy üzenettörzs max. ~4 KB; hosszabb tartalomnál a végén
  „… (a többi részlet a felületen)” áll.
-- Diáknevek alapból **nem** mennek ki; `NTFY.INCLUDE_NAMES` kapcsolja.
+- Diáknevek alapból **nem** mennek ki; `NTFY_INCLUDE_NAMES` kapcsolja.
 - Elavult adat (12 óránál régebbi) esetén külön riasztás, max. 6 óránként egyszer.
 - **Esti összefoglaló (KRÉ-8):** minden nap a beállított idő után (alap **19:30**)
  **gyermekenként egy üzenet** a nap eseményeivel — jegyek súlyozással, ma feladott
@@ -221,7 +221,8 @@ gyűjti a napi üzemeltetést — a `config.json` szerkesztése nélkül:
 
 - **Diákok:** KRÉTA-fiók felvétele, szerkesztése, deaktiválása; a jelszó csak
   beállítható, soha nem olvasható vissza. Átnevezés csak adat nélküli diáknál
-  lehetséges; adat/fiók esetén a törlés helyett deaktiválás.
+  lehetséges; adat/fiók esetén a törlés helyett deaktiválás. A diák
+  **órarend-színe** is itt állítható (app_meta `orarend_szinek`).
 - **Fiókok:** a fiókkezelő (diák- és felnőttfiókok, szerepek, jelszó-beállítás,
   deaktiválás) — a korábbi külön oldal ide, önálló fülre került; az utolsó aktív
   admin védve.
@@ -421,13 +422,11 @@ kerül a Docker image-be (`.gitignore` / `.dockerignore`).
 
 Az itteni értékek **alapértékek**: az admin a felületen (Beállítások) felülírhatja
 őket, a környezeti változó pedig mindig erősebb. Elsőbbség:
-**env > felületi beállítás > `config.json` > beépített alapérték**. A `HEADLESS`
-és a `SYNC_MODE` elavult (a szinkron API-only); elfogadott, de nem szükséges.
+**env > felületi beállítás > `config.json` > beépített alapérték**.
 
 ```json
 {
  "SCRAPE_MESSAGES": true,
- "SYNC_MODE": "api",
  "SZUNET_AKTIV": true,
  "SYNC_SZUNET": [
  {"nev": "Őszi szünet", "kezdo": "2026-10-23", "vege": "2026-11-01", "napi_sync": true, "napi_ido": "18:00"},
@@ -483,29 +482,19 @@ Az itteni értékek **alapértékek**: az admin a felületen (Beállítások) fe
 > A fájl **UTF-8 BOM**-mal is olvasható (Notepad-barát). A jelszavak sima szövegben
 > vannak — a fájl a data köteten, védett könyvtárban él.
 
-**`SYNC_MODE`** — a szinkron forrása:
+A szinkron **kizárólag a KRÉTA mobil API-ból** fut (böngésző nélkül); a korábbi
+`SYNC_MODE`/`HEADLESS` kulcsok elavultak, a régi configok tolerálására még
+elfogadottak, de nincs hatásuk.
 
-| Érték | Jelentés |
-|---|---|
-| `api` | **Alapértelmezés és az egyetlen futó mód.** Csak a mobil API (böngésző nélkül); egy adatkör hibája részleges hiba. **Az üzenet-csatolmányokat is letölti** (`files.e-kreta.hu` nonce URL), a munkamenetet a data köteten tárolja (`api_tokens.json`) — a futások többsége **nem lép be újra**. |
+**`NTFY`** — a **globális** push értesítés a szerver `.env`-jében él
+(`NTFY_TOPIC`, `NTFY_URL`, `NTFY_NOTIFY_NEW`, `NTFY_INCLUDE_NAMES`,
+`NTFY_ERROR_TOPIC`); a felület csak megjeleníti. A gyerekek saját témája fiók
+szinten, az Értesítések oldalon állítható. A `config.json` `NTFY` blokkja csak
+örökölt visszaesés (ha nincs env).
 
-**`NTFY`** — push értesítés (opcionális; enélkül nincs értesítés):
-
-```jsonc
-"NTFY": {
- "_comment": "CSA K akkor él, ha a.env-ben nincs NTFY_TOPIC (az env erősebb)",
- "TOPIC": "kreta-3f9c1a7b5e2d4c60", // üresen nincs értesítés; a név maga a cím
- "URL": "https://ntfy.sh", // saját ntfy szerver is lehet
- "NOTIFY_NEW": true, // új információ esetén push (a régi NOTIFY_SUCCESS is elfogadott)
- "INCLUDE_NAMES": false // diáknevek a push-ban (alapból nem)
-}
-```
-
-A szerveren ugyanezek `NTFY_TOPIC` / `NTFY_URL` / `NTFY_NOTIFY_NEW` /
-`NTFY_INCLUDE_NAMES` néven a `.env`-ben is megadhatók — **az env érték erősebb**. Az
-ntfy.sh-n nincs regisztráció: a topic nevére kell feliratkozni az appban, ezért használj
-hosszú, véletlen nevet. Ellenőrzés a futó appnál: `POST /api/ntfy/test` (teszt-push,
-és megmondja, van-e beállított topic).
+Az ntfy.sh-n nincs regisztráció: a **téma nevére** kell feliratkozni az appban,
+ezért használj hosszú, véletlen nevet. Ellenőrzés a futó appnál:
+`POST /api/ntfy/test` (teszt-push, és megmondja, van-e beállított topic).
 
 A forrás és a hibák oka a `sync.log`-ban és a futásnapló `sources` mezőjében látszik
 (`docs/DOKUMENTACIO.md` 3.2.1). Mind a 8 adatkör API-ból jön; böngészős út nincs.
@@ -522,11 +511,12 @@ Lokálisan nem kötelezők; a Docker-compose állítja be őket.
 | `KRETA_HOST` / `KRETA_PORT` / `KRETA_DEBUG` | `127.0.0.1` / `5000` / ki | Web szerver |
 | `KRETA_SERVER` | `flask` | `waitress` = produkciós WSGI szerver (a compose így indít) |
 | `KRETA_WAITRESS_THREADS` | `8` | Kiszolgáló szálak száma |
-| `NTFY_TOPIC` | *(üres)* | ntfy topic **vagy teljes URL**; üresen nincs értesítés |
+| `NTFY_TOPIC` | *(üres)* | A globális ntfy **téma neve** (a kiszolgáló külön: `NTFY_URL`); üresen nincs globális értesítés |
 | `NTFY_URL` | `https://ntfy.sh` | ntfy szerver címe |
 | `NTFY_TIMEOUT` | `5` | ntfy kérés timeout (mp) |
 | `NTFY_INCLUDE_NAMES` | `0` | `1` = diáknevek a push-ban |
-| `NTFY_NOTIFY_NEW` | `1` | `0` = új adatról ne küldjön push-t (a hiba ettől függetlenül megy); a régi `NTFY_NOTIFY_SUCCESS` is elfogadott |
+| `NTFY_NOTIFY_NEW` | `1` | `0` = új adatról ne küldjön push-t (a hiba ettől függetlenül megy) |
+| `NTFY_ERROR_TOPIC` | *(üres)* | Az admin hibariasztás témája; üresen nincs hiba-push |
 | `KRETA_LOG_MAX_BYTES` / `KRETA_LOG_BACKUP_COUNT` | `1000000` / `2` | `sync.log` rotáció |
 | `KRETA_LOG_API_MAX_BYTES` | `300000` | Az `/api/logs` ennyi bájtot ad vissza a napló végéről |
 | `KRETA_SQLITE_WAL` | `0` | `1` = SQLite WAL mód (FUSE köteten nem ajánlott) |

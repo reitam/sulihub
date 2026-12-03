@@ -902,18 +902,13 @@ STALE_ALERT_REPEAT_HOURS = 6
 # A diáknevek személyes adatok — a nyilvános ntfy.sh-ra alapból NEM küldjük őket.
 NTFY_INCLUDE_NAMES = _ntfy_flag("NTFY_INCLUDE_NAMES", "INCLUDE_NAMES", False)
 # Új információ esetén menjen-e push (a sikeres, változás nélküli futás nem küld).
-# A régi NOTIFY_SUCCESS kulcsot is elfogadjuk visszafelé kompatibilitás miatt.
 _env_notify_new = os.environ.get("NTFY_NOTIFY_NEW")
-if _env_notify_new is None or str(_env_notify_new).strip() == "":
-    _env_notify_new = os.environ.get("NTFY_NOTIFY_SUCCESS")
 if _env_notify_new is not None and str(_env_notify_new).strip() != "":
     NTFY_NOTIFY_NEW = str(_env_notify_new).strip().lower() in ("1", "true", "yes", "on")
 else:
-    _cfg_notify_new = _ntfy_config("NOTIFY_NEW")
-    if _cfg_notify_new is None:
-        _cfg_notify_new = _ntfy_config("NOTIFY_SUCCESS", True)
+    _cfg_notify_new = _ntfy_config("NOTIFY_NEW", True)
     NTFY_NOTIFY_NEW = str(_cfg_notify_new).strip().lower() in ("1", "true", "yes", "on")
-# Visszafelé kompatibilis név (a régi tesztek/beállítások miatt).
+# Visszafelé kompatibilis név (a régi kódhivatkozások miatt; nem env-kulcs).
 NTFY_NOTIFY_SUCCESS = NTFY_NOTIFY_NEW
 
 # Ha mindkét helyen van topic, induláskor jelezzük, hogy a config.json értéke

@@ -20,6 +20,7 @@ paramétere ilyenkor kimarad).
 """
 from __future__ import annotations
 
+import os
 import re
 from datetime import date, datetime, time, timedelta, timezone
 from urllib.parse import quote, urlencode
@@ -36,10 +37,26 @@ DEFAULTS = {
 }
 
 
+def default_timezone() -> str:
+    """A naptár alap-időzónája: a konténer `TZ` env-je (Kaneo #180).
+
+    A `CALENDAR.TIMEZONE` csak felülíráskor él; ha nincs `TZ` (pl. Windows),
+    a beépített `Europe/Budapest` marad.
+    """
+    zona = os.environ.get("TZ", "").strip() or DEFAULTS["TIMEZONE"]
+    if ZoneInfo:
+        try:
+            ZoneInfo(zona)
+        except Exception:
+            return DEFAULTS["TIMEZONE"]
+    return zona
+
+
 def calendar_config(config: dict | None = None) -> dict:
     """A CALENDAR blokk alapértékekkel kiegészítve, ellenőrzött típusokkal."""
     block = (config or {}).get("CALENDAR") or {}
     result = dict(DEFAULTS)
+    result["TIMEZONE"] = default_timezone()
     if isinstance(block, dict):
         for key in DEFAULTS:
             if key in block and block[key] not in (None, ""):
@@ -85,7 +102,7 @@ def _zone(cfg: dict):
     if not ZoneInfo:
         return None
     try:
-        return ZoneInfo(cfg.get("TIMEZONE") or DEFAULTS["TIMEZONE"])
+        return ZoneInfo(cfg.get("TIMEZONE") or default_timezone())
     except Exception:
         return None
 

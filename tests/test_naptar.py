@@ -49,6 +49,12 @@ cfg2 = naptar.calendar_config({"CALENDAR": {"REMINDER_MINUTES": 999,
                                             "TIMEZONE": "Europe/Vienna"}})
 ok(cfg2["REMINDER_MINUTES"] == 240 and cfg2["MESSAGE_DURATION_MINUTES"] == 60
    and cfg2["TIMEZONE"] == "Europe/Vienna", "a config felülírja és korlátozza az értékeket")
+os.environ["TZ"] = "UTC"
+try:
+    ok(naptar.calendar_config({})["TIMEZONE"] == "UTC",
+       "a TZ env az alap-időzóna (Kaneo #180)")
+finally:
+    os.environ.pop("TZ", None)
 
 print("\n2) dátumformák")
 ok(naptar.parse_datetime("2026. 09. 09.").date().isoformat() == "2026-09-09",

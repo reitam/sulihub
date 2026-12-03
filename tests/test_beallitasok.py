@@ -173,6 +173,7 @@ lista = kb.diakok_lista()
 ok(len(lista) == 2, "két diák a listában")
 ok(all("password" not in d for d in lista), "a lista nem tartalmaz jelszót")
 ok(all(d["password_set"] for d in lista), "a jelszó „beállítva” jelzést kap")
+ok(all("szin" in d for d in lista), "a diák színe is a listában van")
 
 hibak = kb.diak_ment({"diak_nev": "Új Diák", "institute_code": "iskola",
                       "username": "ujdiak", "active": True})
@@ -187,8 +188,11 @@ ok(hibak and "létezik" in hibak[0], f"duplikált név elutasítva: {hibak}")
 
 hibak = kb.diak_ment({"diak_nev": "Új Diák", "institute_code": "iskola",
                       "username": "ujdiak", "password": "uj-titok", "active": True,
-                      "scrape_messages": False, "enable_rewards": True})
+                      "scrape_messages": False, "enable_rewards": True,
+                      "szin": "#ff0000"})
 ok(not hibak, f"új diák felvéve ({hibak})")
+uj = [d for d in kb.diakok_lista() if d["diak_nev"] == "Új Diák"]
+ok(uj and uj[0]["szin"] == "#ff0000", "a diák színe mentődik (app_meta)")
 cfg = config_olvas()
 ok(cfg.get("_comment_teszt") == "ez a komment maradjon meg", "a _comment kulcs megmarad")
 ok(any(s.get("diak_nev") == "Új Diák" and s.get("password") == "uj-titok"

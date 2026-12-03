@@ -30,6 +30,10 @@
         align-items: center; justify-content: center; font-size: .72rem; font-weight: 700;
         background: #e8f0fb; color: #1d4ed8;
     }
+    .diak-szin-dot {
+        width: 11px; height: 11px; border-radius: 50%; display: inline-block;
+        margin-right: 7px; vertical-align: middle; border: 1px solid rgba(0,0,0,.15);
+    }
 </style>
 </head>
 <body>
@@ -493,6 +497,14 @@
                         <div class="form-text" id="diakJelszoSugo">A jelszó sosem olvasható vissza — csak beállítható.</div>
                     </div>
                     <div class="col-12">
+                        <label class="form-label small fw-semibold" for="diakSzin">Órarend-szín</label>
+                        <div class="d-flex align-items-center gap-2">
+                            <input class="form-control form-control-color" type="color" id="diakSzin" value="#0d6efd"
+                                   title="A diák színe az órarendben">
+                            <span class="text-muted small">A diák órarendi sora ezt a színt használja.</span>
+                        </div>
+                    </div>
+                    <div class="col-12">
                         <div class="form-check form-switch">
                             <input class="form-check-input" type="checkbox" id="diakAktiv" checked>
                             <label class="form-check-label small" for="diakAktiv">Aktív (szinkronizáljuk)</label>
@@ -713,7 +725,8 @@
             ? '<span class="badge text-bg-light border">beállítva</span>'
             : '<span class="badge text-bg-warning">nincs</span>';
         return '<tr class="' + (d.active ? '' : 'beall-inaktiv') + '">'
-            + '<td class="fw-semibold">' + esc(d.diak_nev) + '</td>'
+            + '<td class="fw-semibold"><span class="diak-szin-dot" style="background:'
+            + esc(d.szin || '#0d6efd') + '"></span>' + esc(d.diak_nev) + '</td>'
             + '<td class="text-muted small">' + esc(d.institute_code || '–') + '</td>'
             + '<td class="text-muted small">' + esc(d.username || '–') + '</td>'
             + '<td>' + jelszo + '</td>'
@@ -748,6 +761,7 @@
         $('diakIntezmeny').value = d ? d.institute_code : '';
         $('diakFelhasznalonev').value = d ? d.username : '';
         $('diakJelszo').value = '';
+        $('diakSzin').value = (d && d.szin) ? d.szin : '#0d6efd';
         $('diakJelszoCim').textContent = d ? 'Új KRÉTA-jelszó (elhagyható)' : 'KRÉTA-jelszó';
         $('diakJelszoSugo').textContent = d && d.password_set
             ? 'A jelszó be van állítva; csak akkor írd be, ha cserélni szeretnéd.'
@@ -767,6 +781,7 @@
             active: $('diakAktiv').checked,
             scrape_messages: $('diakUzenetek').checked,
             enable_rewards: $('diakJutalom').checked,
+            szin: $('diakSzin').value,
         };
         const jelszo = $('diakJelszo').value;
         if (jelszo) test.password = jelszo;

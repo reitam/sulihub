@@ -33,8 +33,8 @@ import kreta_digest
 from kreta_db import get_db_connection, get_meta, set_meta, scheduler_state
 from kreta_paths import CONFIG_FILE, DATA_DIR, DB_FILE, LOG_FILE
 from kreta_settings import (
-    OVERRIDES_META, get_app_version, get_overrides, invalidate_overrides,
-    load_config,
+    OVERRIDES_META, _orarend_szinek, get_app_version, get_overrides,
+    invalidate_overrides, load_config,
 )
 
 # ── Alapértékek (a config.json hiányzó kulcsaihoz) ───────────────────────────
@@ -52,7 +52,7 @@ KEYWORDS_DEFAULTS = {
                           "felszereléshiány"],
 }
 CALENDAR_DEFAULTS = {
-    "TIMEZONE": "Europe/Budapest",
+    "TIMEZONE": os.environ.get("TZ", "").strip() or "Europe/Budapest",
     "REMINDER_MINUTES": 30,
     "MESSAGE_DURATION_MINUTES": 30,
 }
@@ -92,7 +92,7 @@ del _kulcs, _alap
 ENV_KULCSOK = {
     "NTFY.TOPIC": ("NTFY_TOPIC",),
     "NTFY.URL": ("NTFY_URL",),
-    "NTFY.NOTIFY_NEW": ("NTFY_NOTIFY_NEW", "NTFY_NOTIFY_SUCCESS"),
+    "NTFY.NOTIFY_NEW": ("NTFY_NOTIFY_NEW",),
     "NTFY.INCLUDE_NAMES": ("NTFY_INCLUDE_NAMES",),
 }
 _TRUE = ("1", "true", "yes", "on", "igen")
@@ -180,11 +180,6 @@ def _ertek_es_forras(path: str, cfg: dict, overrides: dict):
     if path in overrides:
         return overrides[path], "ui"
     ertek = _cfg_ertek(cfg, path, _MISSING)
-    # Visszafelé kompatibilitás: a régi NTFY.NOTIFY_SUCCESS kulcs is él.
-    if ertek is _MISSING and path == "NTFY.NOTIFY_NEW":
-        regi = _cfg_ertek(cfg, "NTFY.NOTIFY_SUCCESS", _MISSING)
-        if regi is not _MISSING:
-            return _bool(regi), "config"
     if ertek is not _MISSING and ertek is not None:
         return ertek, "config"
     return SPEC[path][1], "default"
@@ -409,11 +404,13 @@ def diak_mezok(student: dict) -> dict:
 
 def diakok_lista() -> list[dict]:
     cfg = load_config()
+    szinek = _orarend_szinek()
     lista = []
     for student in cfg.get("STUDENTS") or []:
         if not isinstance(student, dict):
             continue
         adat = diak_mezok(student)
+        adat["szin"] = szinek.get(adat["diak_nev"], "")
         adat["adat_van"] = _diak_hasznalt(adat["diak_nev"])
         lista.append(adat)
     return lista
@@ -554,7 +551,29 @@ def diak_ment(adat: dict, eredeti: str | None = None, ki: str | None = None) -> 
 
     cfg["STUDENTS"] = students
     _config_mentes(cfg, muvelet, ki=ki)
+    # A diák színe az app_meta `orarend_szinek` térképben él (Kaneo #181).
+    if "szin" in (adat or {}):
+        _szin_mentes(uj_nev, str(adat.get("szin") or "").strip(), eredeti)
     return []
+
+
+def _szin_mentes(nev: str, szin: str, eredeti: str | None = None) -> None:
+    """Egy diák órarend-színének mentése/törlése az app_meta térképben."""
+    if szin and not re.match(r"^#[0-9a-fA-F]{6}$", szin):
+        return
+    try:
+        szinek = json.loads(get_meta("orarend_szinek", "") or "{}")
+    except (TypeError, ValueError):
+        szinek = {}
+    if not isinstance(szinek, dict):
+        szinek = {}
+    if eredeti and eredeti != nev:
+        szinek.pop(eredeti, None)
+    if szin:
+        szinek[nev] = szin.lower()
+    else:
+        szinek.pop(nev, None)
+    set_meta("orarend_szinek", json.dumps(szinek, ensure_ascii=False))
 
 
 def diak_torol(nev: str, ki: str | None = None):
@@ -577,6 +596,7 @@ def diak_torol(nev: str, ki: str | None = None):
         return False, f"Nincs ilyen diák: {nev}"
     cfg["STUDENTS"] = maradt
     _config_mentes(cfg, f"diák törölve: {nev}", ki=ki)
+    _szin_mentes(nev, "")
     return True, f"„{nev}” törölve."
 
 

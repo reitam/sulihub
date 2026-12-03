@@ -1,14 +1,10 @@
 {
   "_comment_feluliras": "Kaneo #172: a napi beállítások az admin felületen (Beállítások) is szerkeszthetők. A felületi érték az app_meta-ban él (beallitas_overrides), és felülírja az itteni alapértékeket; a környezeti változó (pl. NTFY_TOPIC) mindig erősebb. Elsőbbség: env > felület > config.json > alapérték. A diákok (STUDENTS) kivétel: azokat a felület atomikusan IDE írja (.bak + audit).",
-  "HEADLESS": true,
-  "_comment_headless": "Elavult (Kaneo #64 óta API-only a szinkron); még elfogadott, de nem kell beállítani, és a felületen nem szerkeszthető.",
   "SCRAPE_MESSAGES": true,
   "AUTH": {
     "_comment_fiokok": "Fiok-alapu belepes (Kaneo #171). true eseten a /belepes oldalon kell belepni; a fiokokat az admin a Fiokok oldalon kezeli (szerepek: admin = minden + fiokkezeles, szulo = minden gyerek, gyerek = csak a sajat adatai). Alapbol false: ilyenkor a #169 profilvalaszto marad, belepes nincs. A kapcsolo a config.json-bol allithato (ujrainditas nelkul).",
     "FIOKOK": false
   },
-  "_comment_sync_mode": "api = az egyetlen futó mod (Kreta mobil API, bongeszo nelkul). A regi api_first/playwright ertekek automatikusan api-ra valtanak.",
-  "SYNC_MODE": "api",
   "_comment_szunet_aktiv": "Mesterkapcsolo: ha false, a tanitasi szuneteket (SYNC_SZUNET, DIGEST.SZUNET_NAPOK) a szinkron es a digest sem veszi figyelembe.",
   "SZUNET_AKTIV": true,
   "_comment_sync_szunet": "Automatikus szinkron-szunetek (Kaneo #145): kezdo/vege ISO datum; napi_sync=true eseten a szunet alatt is fut napi egy szinkron a napi_ido-kor. Kezi szinkron mindig megy. A digest ezeket az intervallumokat automatikusan szunetnapkent hasznalja. A lenti idoszakok a 2026/2027. tanev hivatalos rendje szerintiek.",
@@ -35,8 +31,7 @@
     "STALE_ALERT_HOURS": 12
   },
   "CALENDAR": {
-    "_comment": "Naptarbejegyzes (Kaneo #47): Google Naptar link + .ics. A REMINDER_MINUTES 0 = nincs emlekezteto.",
-    "TIMEZONE": "Europe/Budapest",
+    "_comment": "Naptarbejegyzes (Kaneo #47): Google Naptar link + .ics. A REMINDER_MINUTES 0 = nincs emlekezteto. Az idozona a kontene r TZ env-je (alapbol Europe/Budapest); a TIMEZONE itt csak felulirashoz kell.",
     "REMINDER_MINUTES": 30,
     "MESSAGE_DURATION_MINUTES": 30
   },

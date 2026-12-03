@@ -127,10 +127,12 @@ ok({".opencode", "poc", "tools"} <= ignored,
    "a fejlesztői mappák (.opencode, poc, tools) ki vannak zárva a képből")
 
 print("\n3a) compose: az NTFY env-ek csak pass-through (nincs beépített default)")
-for kulcs in ("NTFY_TOPIC", "NTFY_URL", "NTFY_NOTIFY_NEW", "NTFY_NOTIFY_SUCCESS",
-              "NTFY_INCLUDE_NAMES"):
+for kulcs in ("NTFY_TOPIC", "NTFY_URL", "NTFY_NOTIFY_NEW", "NTFY_INCLUDE_NAMES",
+              "NTFY_ERROR_TOPIC"):
     ok(bool(re.search(rf"^\s*-\s*{kulcs}\s*$", compose, re.M)),
        f"{kulcs} pass-through a compose-ban")
+ok(not re.search(r"NTFY_NOTIFY_SUCCESS", compose),
+   "a régi NTFY_NOTIFY_SUCCESS nincs a compose-ban (Kaneo #185)")
 ok(not re.search(r"NTFY_URL=\$\{NTFY_URL", compose),
    "a compose nem ad beépített NTFY_URL defaultot (Kaneo #172)")
 ok(not re.search(r"NTFY_INCLUDE_NAMES=\$\{NTFY_INCLUDE_NAMES", compose),

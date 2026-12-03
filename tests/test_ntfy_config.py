@@ -33,8 +33,7 @@ def make_env(work, extra=None):
         "KRETA_LOG_FILE": str(work / "sync.log"),
         "PYTHONIOENCODING": "utf-8",
     })
-    for key in ("NTFY_TOPIC", "NTFY_URL", "NTFY_NOTIFY_NEW", "NTFY_NOTIFY_SUCCESS",
-                "NTFY_INCLUDE_NAMES",
+    for key in ("NTFY_TOPIC", "NTFY_URL", "NTFY_NOTIFY_NEW",
                 "KRETA_SCHEDULER_STATE_FILE", "KRETA_CSATOLMANYOK_DIR"):
         env.pop(key, None)
     env.update(extra or {})
@@ -87,11 +86,7 @@ ok("'https://ntfy.example', 'kreta-cfg-topic'"
    in (values.get("TARGET") or "").replace('"', "'"),
    f"_ntfy_target() a config értékeivel: {values.get('TARGET')}")
 
-# A régi NOTIFY_SUCCESS kulcs visszafelé kompatibilis.
-write_config(work, {"TOPIC": "kreta-cfg-topic", "NOTIFY_SUCCESS": False})
-result_legacy = run_probe(work, {}, "print('NEW=' + str(kreta.NTFY_NOTIFY_NEW))\n")
-ok("NEW=False" in result_legacy.stdout,
-   f"a régi NOTIFY_SUCCESS kulcsot is elfogadja: {result_legacy.stdout.strip()}")
+# A régi NOTIFY_SUCCESS kulcs már nem támogatott (Kaneo #185).
 
 print("\n2) Az env változó erősebb a confignál")
 result2 = run_probe(work, {"NTFY_TOPIC": "kreta-env-topic", "NTFY_URL": "https://env.example"},

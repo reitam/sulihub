@@ -220,7 +220,8 @@ egy helyre gyűjti, `config.json`-szerkesztés nélkül. Csak admin érheti el, 
 kikapcsolt fiók-módban (mint a Fiókok oldal) 404.
 
 - **Diákok:** a `STUDENTS` lista szerkesztése (felvétel, módosítás, deaktiválás,
-  indokolt esetben törlés). A KRÉTA-jelszó **csak beállítható**, vissza nem
+  indokolt esetben törlés) és a diák **órarend-színe** (app_meta
+  `orarend_szinek`). A KRÉTA-jelszó **csak beállítható**, vissza nem
   olvasható (a lista `password_set` jelzést ad). Átnevezés csak akkor, ha a
   diákhoz még nem tartozik adat (`esemenyek`, `uzenetek`, …) vagy fiók; adat
   esetén a felület a deaktiválást ajánlja. A mentés **atomikus config.json írás**:
@@ -762,11 +763,12 @@ kikényszeríthető az új belépés.
  naplózza, és **push értesítést** küld.
 5. A felület a következő frissítéskor már az új adatokat mutatja.
 
-#### 3.2.1. Forrásmód (`SYNC_MODE`)
+#### 3.2.1. Forrásmód
 
-| Mód | Mit jelent |
-|---|---|
-| `api` | **Alapértelmezés és az egyetlen futó mód.** Csak a mobil API; böngésző nem indul. Egy adatkör hibája részleges hiba, a többi adatkör és diák megy tovább. |
+A szinkron **kizárólag a KRÉTA mobil API-ból** fut; böngésző nem indul. A korábbi
+`SYNC_MODE`/`HEADLESS` kulcsok elavultak (a régi configok tolerálására még
+elfogadottak, de nincs hatásuk). Egy adatkör hibája részleges hiba, a többi adatkör
+és diák megy tovább.
 
 
 Az adatkörök: órarend, jegyek, feljegyzések, házi feladatok, bejelentett számonkérések,
@@ -1031,7 +1033,6 @@ változók felülírhatják őket. Elsőbbség:
 | Mező | Jelentés |
 |---|---|
 | `SCRAPE_MESSAGES` | Üzenetek gyűjtése globálisan |
-| `SYNC_MODE` | A szinkron forrása; `api` az egyetlen futó mód. |
 | `SYNC_SZUNET` | Automatikus szinkron-szünetek: `[{nev, kezdo, vege, napi_sync, napi_ido}]`; a kezdő/vége ISO vagy magyar dátum; a kézi szinkron mindig megy; a digest is használja - lásd 3.2.3 |
 | `SZUNET_AKTIV` | Mesterkapcsoló (alap: `true`): `false` esetén a tanítási szüneteket sem a szinkron, sem a digest nem veszi figyelembe |
 | `DIGEST` | Esti összefoglaló (KRÉ-8): `ENABLED`, `TIME` (`19:30`), `INCLUDE_NAMES`; a felület beállításai felülírják (`app_meta`); `SZUNET_NAPOK` = kiegészítő szünet/tanév rendje napok a `SYNC_SZUNET` mellett - lásd 3.2.4 |
@@ -1040,7 +1041,7 @@ változók felülírhatják őket. Elsőbbség:
 | `KEYWORDS` | A feljegyzések kategorizálásához használt kulcsszavak |
 | `SCHEDULER` | `ENABLED`, `INTERVAL_MINUTES` (180), `START_HOUR` (6), `END_HOUR` (22), `STALE_ALERT_HOURS` (12) |
 | `STUDENTS[]` | Gyermekenként: név, iskolai azonosító, belépési adatok, aktív, üzenetek, zsebpénz. Az **aktív** sorok adják a profilválasztót, config-sorrendben (2+ aktív diáknál jelenik meg). |
-| `CALENDAR` | Naptárbejegyzés: `TIMEZONE` (Europe/Budapest), `REMINDER_MINUTES` (30, 0 = nincs), `MESSAGE_DURATION_MINUTES` (30) |
+| `CALENDAR` | Naptárbejegyzés: `TIMEZONE` (a konténer `TZ` env-je az alap, alapból Europe/Budapest; itt csak felülíráshoz), `REMINDER_MINUTES` (30, 0 = nincs), `MESSAGE_DURATION_MINUTES` (30) |
 | `ORAREND_SZINEK` | Gyermekenkénti órarend-szín, pl. `{"Teszt Elek": "#0d6efd"}`; a felület „Színek” ablaka felülírja (app_meta) |
 | `AUTH` | `FIOKOK`: fiók-alapú belépés be/ki (alap: `false`); a fiókokat az admin a Fiókok oldalon kezeli |
 
@@ -1211,7 +1212,7 @@ Kreta/
 ├── kreta_playwright.py # szinkron futtató: séma + mentők + API-szolgáltatók
 ├── kreta_api.py # mobil KRÉTA API kliens (böngésző nélkül)
 ├── kreta_api_sync.py # API adatkör-lekérők, ablakok
-├── kreta_sync.py # SYNC_MODE, forrásnapló, fallback
+├── kreta_sync.py # forrásnapló, adatkör-fallback
 ├── kreta_tanev.py # tanév-számítás + séma-migráció
 ├── kreta_sajat_orarend.py # kézi órarendi sorozatok + kivételek
 ├── kreta_naptar.py # Google Naptár-link + .ics generálás
