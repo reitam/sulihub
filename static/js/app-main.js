@@ -3744,8 +3744,7 @@ $(document).ready(function() {
         return `<div class="list-group-item py-1 px-2 ma-ora-sor${o.elmarad ? ' ma-elmarad' : ''}">
             <div class="ma-ora-ido">${escapeHtml(o.kezdes)}–${escapeHtml(o.vege)}</div>
             <div class="ma-ora-tartalom">
-                <div class="ma-ora-fej">${tantargy}${badge}</div>
-                ${meta.length ? `<div class="ma-ora-meta">${meta.join(' · ')}</div>` : ''}
+                <div class="ma-ora-fej">${tantargy}${badge}${meta.length ? `<span class="ma-ora-meta">${meta.join(' · ')}</span>` : ''}</div>
                 ${reszletek ? `<div class="ma-ora-valtozas">${reszletek}</div>` : ''}
             </div>
         </div>`;
