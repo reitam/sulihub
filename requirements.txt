@@ -6,7 +6,7 @@
 # fallbackhez külön: `pip install -r requirements-playwright.txt`.
 flask>=3.1.3,<4
 reportlab>=5.1,<6
-waitress>=3.0,<4
+waitress>=3.0.2,<4
 # A KRÉTA API kliens (kreta_api.py) HTTP-hívásaihoz (a Playwright nem hozza
 # magával, ezért a képben korábban nem volt meg).
 requests>=2.34.2,<3
