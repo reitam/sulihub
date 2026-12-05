@@ -630,6 +630,32 @@ try:
             ok(sajat_db and sajat_db["color"] == "rgb(111, 66, 193)",
                f"a saját óra megkülönböztető színű ({sajat_db and sajat_db['color']})")
 
+            # 9b) az időpontos esemény a FullCalendar időtartam-dobozát töltse ki:
+            #     egy `#orarendCalendar .fc-event { position: relative }` felülírás
+            #     miatt a blokk a tartalmához méreteződött, így az egyórás óra
+            #     ~fél órának látszott a heti naptárban.
+            sajat_meret = await page.evaluate("""() => {
+                const evs = [...document.querySelectorAll('#orarendCalendar a.fc-timegrid-event')];
+                const ev = evs.find(e => (e.textContent || '').indexOf('Teszt szakkör') >= 0);
+                if (!ev) return null;
+                const har = ev.parentElement;
+                const slot = document.querySelector('#orarendCalendar td.fc-timegrid-slot-lane');
+                const r = e => e.getBoundingClientRect();
+                return {
+                    evH: r(ev).height,
+                    harH: har ? r(har).height : 0,
+                    slotH: slot ? r(slot).height : 0,
+                    pos: getComputedStyle(ev).position
+                };
+            }""")
+            ok(sajat_meret and sajat_meret["pos"] == "absolute",
+               f"a naptári esemény abszolút pozíciót kap az időrácsban ({sajat_meret})")
+            ok(sajat_meret and abs(sajat_meret["evH"] - sajat_meret["harH"]) <= 2,
+               f"az esemény kitölti az időtartam-dobozát ({sajat_meret})")
+            ok(sajat_meret and sajat_meret["slotH"] > 0
+               and abs(sajat_meret["harH"] - 4 * sajat_meret["slotH"]) <= 6,
+               f"az egyórás esemény doboza négy 15 perces sáv ({sajat_meret})")
+
             # 10) üzenet → naptárbejegyzés gombok (Kaneo #47)
             await page.evaluate("() => bootstrap.Tab.getOrCreateInstance(document.getElementById('uzenetek-tab')).show()")
             await page.wait_for_timeout(900)
