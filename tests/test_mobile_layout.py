@@ -276,8 +276,13 @@ try:
                 honapGomb: document.querySelectorAll('#maNezetKapcsolo [data-nezet="honap"]').length,
                 tulcsordulas: document.querySelector('#maHetNezet').scrollWidth
                     > document.querySelector('#maHetNezet').clientWidth + 1})""")
-            ok(het["visible"] and het["napok"] == 6,
-               f"a heti nézet 6 napkártyát mutat (munkaszombat, #144): {het}")
+            # Hétvégén csak akkor van kártya, ha van óra vagy határidő (#144).
+            # A teszt szombati órát mindig beszúr (6 kártya); ha MA vasárnapra
+            # esik, a mai teszt-határidő miatt a vasárnapi kártya is megjelenik
+            # (7 kártya) — ez helyes viselkedés, ezért a várt szám dátumfüggő.
+            elvart_napok = 6 + (1 if date.today().weekday() == 6 else 0)
+            ok(het["visible"] and het["napok"] == elvart_napok,
+               f"a heti nézet {elvart_napok} napkártyát mutat (munkaszombat, #144): {het}")
             ok("hétfő–vasárnap" in het["cim"],
                f"a heti fejléc hétvégére vált: {het['cim']!r}")
             ok(het["honapGomb"] == 0, "nincs havi nézet gomb a kapcsolón")
