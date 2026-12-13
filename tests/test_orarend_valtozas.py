@@ -98,8 +98,8 @@ def ment_at(diak, orarend, now):
     return k.save_orarend_to_db(diak, orarend, now=now)
 
 
-print("1) Séma v12 és idempotens migráció")
-ok(kreta_db.SCHEMA_VERSION == 12, f"sémaverzió: {kreta_db.SCHEMA_VERSION}")
+print("1) Séma v13 és idempotens migráció")
+ok(kreta_db.SCHEMA_VERSION == 13, f"sémaverzió: {kreta_db.SCHEMA_VERSION}")
 conn = kapcsolat()
 oszlopok = {r[1] for r in conn.execute("PRAGMA table_info(orarend)").fetchall()}
 ok({"kreta_id", "allapot", "helyettes", "ora_szam"} <= oszlopok,
@@ -109,9 +109,9 @@ ok(conn.execute("SELECT name FROM sqlite_master WHERE type='table' AND name=?",
    f"a(z) {v.TABLA} tábla létrejött")
 verzio = conn.execute(
     "SELECT value FROM app_meta WHERE key='schema_version'").fetchone()
-ok(verzio and verzio[0] == "12", f"app_meta.schema_version = {verzio[0] if verzio else 'nincs'}")
+ok(verzio and verzio[0] == "13", f"app_meta.schema_version = {verzio[0] if verzio else 'nincs'}")
 
-# A migráció előtti állapot szimulálása: v10 -> v12, .bak készül, idempotens.
+# A migráció előtti állapot szimulálása: v10 -> v13, .bak készül, idempotens.
 conn.execute("UPDATE app_meta SET value='10' WHERE key='schema_version'")
 conn.commit()
 elotte = set(work.glob("kreta_adatok.db.bak-*"))
@@ -120,7 +120,7 @@ utana = set(work.glob("kreta_adatok.db.bak-*"))
 ok(len(utana) == len(elotte) + 1, "a migráció előtt .bak másolat készült")
 verzio = conn.execute(
     "SELECT value FROM app_meta WHERE key='schema_version'").fetchone()
-ok(verzio and verzio[0] == "12", "a migráció után séma v12")
+ok(verzio and verzio[0] == "13", "a migráció után séma v13")
 kreta_db.run_migrations(conn, backup=True)
 ok(len(set(work.glob("kreta_adatok.db.bak-*"))) == len(utana),
    "a második migráció idempotens (nincs új .bak)")

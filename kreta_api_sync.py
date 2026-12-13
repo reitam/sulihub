@@ -180,6 +180,16 @@ def fetch_homeworks(client, start: date, end: date) -> list[dict]:
     return [normalize_homework(item) for item in client.fetch_homeworks(start, end)]
 
 
+def fetch_homework_detail(client, uid: str) -> dict:
+    """Egy házi részlete (a mellékletek a `Csatolmanyok` mezőben vannak)."""
+    return client.fetch_homework_detail(uid)
+
+
+def fetch_homework_attachment(client, attachment_uid: str | int) -> tuple[bytes, str]:
+    """Házi melléklet bájtjai + content-type (a `Csatolmanyok[].Uid` alapján)."""
+    return client.download_homework_attachment(attachment_uid)
+
+
 def fetch_announced_tests(client, start: date, end: date) -> list[dict]:
     """Bejelentett számonkérések (dátumok helyi időben)."""
     return [normalize_test(item) for item in client.fetch_announced_tests(start, end)]

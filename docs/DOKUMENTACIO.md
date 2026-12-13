@@ -53,7 +53,7 @@ továbbítanak.
 |---|---|
 | **Értékelések** | Tantárgy, érdemjegy, dátum, tanár, típus, témakör, **súlyszázalék** („100%-os súllyal számít az átlagba”). A súly a **mobil API** `SulySzazalekErteke` mezőjéből jön. A felület a jegy mellett kis `%`-jelvényként mutatja, tooltippel. A **Magatartás** és a **Szorgalom** két külön sor (0 számértékkel), így az átlagot nem befolyásolják |
 | **Feljegyzések** | Dicséretek, megrovások, hiányok, egyéb bejegyzések |
-| **Házi feladatok** | Tantárgy, tanár, leírás, rögzítés, határidő |
+| **Házi feladatok** | Tantárgy, tanár, leírás, rögzítés, határidő; a **mellékletek** (fotó/PDF/DOCX) letöltődnek és a részletek modálban megnyithatók |
 | **Bejelentett számonkérések** | Tantárgy, mód, téma, bejelentés és a számonkérés napja |
 | **Hiányzások / késések** | Dátum, **aznap hányadik óra** (1 sor = 1 tanóra), tantárgy, téma, mulasztás típusa (késésnél percek), igazolt/igazolatlan, igazolás típusa, rögzítés dátuma. A „tanórai célú” jelző is tárolva van, de a felületen nem jelenik meg |
 | **Igazolások** | Érvényesség kezdete–vége, igazolás típusa, megjegyzés |
@@ -680,7 +680,8 @@ A v4 a FTS5 indexet hozza létre, a **v5** a `letrehozva` (first seen) oszlopoka
 értesítési témákat, a **v11** az órarendváltozás-figyelést (`orarend.kreta_id`/
 `allapot`/`helyettes`, `orarend_valtozas`), a **v12** pedig a változásrekord
 **eredeti értékhez** kötött, tanéves szemléletét (a `regi_ertek` az eredeti, az
-`uj_ertek` az aktuális; lásd 2.21). A scraper alap-DDL továbbra
+`uj_ertek` az aktuális; lásd 2.21), a **v13** a házi feladatok mellékleteit
+(`esemeny_csatolmanyok`, `esemenyek.csatolmany_ellenorizve`). A scraper alap-DDL továbbra
 is a bootstrap (a táblák első létrehozása), a **minden további séma-változás a
 MIGRATIONS-ba** kerül. Új migrációnál a verziót léptetni kell (`SCHEMA_VERSION`), és a
 `test_db_indexes` ellenőrzi a láncot.
@@ -981,6 +982,7 @@ Az adatok egyetlen SQLite adatbázisban (`kreta_adatok.db`) vannak, a data köte
 | `esemenyek` | Jegyek, feljegyzések, házik, számonkérések (közös séma) | `esemeny_tipus` különböztet; a `kesz` jelző a házi „elkészült" állapota; a `suly_szazalek` a jegy súlyszázaléka (0 = nincs adat / nem API-ból jött); a `kreta_id` a házi/számonkérés KRÉTA-rekord azonosítója (v7) |
 | `orarend` | Heti órarend sorai (diák, nap, időpont, tantárgy, tanár, terem) | Az aktuális és a következő hét; a `kreta_id` a stabil KRÉTA `Uid`, az `allapot` a naplózás állapota, a `helyettes` a helyettes tanár (v11) |
 | `orarend_valtozas` | **Órarendváltozások**: diák, tanév, rögzítés napja, az óra napja/óraszáma/tantárgya, típus (terem/tanár/helyettesítés/elmarad), **eredeti → aktuális** érték | Tanéves kulcs: `(diák, tanév, kulcs, típus)` egyedi; a `regi_ertek` az eredeti, az `uj_ertek` az aktuális; visszaállásnál a rekord törlődik, így a jelölés nem tűnik el a következő szinkron után (v12) |
+| `esemeny_csatolmanyok` | **Házi feladat mellékletei**: esemény, diák, KRÉTA `Csatolmanyok[].Uid`, fájlnév, relatív útvonal, próbaszám | A `(diák, kreta_uid)` egyedi; az `utvonal` üres, amíg a fájl nincs letöltve; a fájlok a `data/csatolmanyok/<diák>/hazi/` alatt vannak (v13) |
 | `uzenetek` | e-Ügyintézés üzenetek + csatolmány hivatkozás | Csak az új üzenetek kerülnek be; a `posta_id` a postalada-elem azonosítója — ezzel kérhető le a **teljes szöveg** a részletes API-válaszból; az `olvasott` (0/1) a **helyi** olvasott/olvasatlan állapot (a szinkron a már mentett üzenetet nem írja felül, a KRÉTA-ba nem írunk vissza). A korábbi üzenetek **olvasottként** indulnak, hogy ne jelenjen meg minden régi üzenet olvasatlanként |
 | `hianyzasok` | Hiányzások és késések (dátum, órasorszám, tantárgy, téma, típus, igazolt, igazolás típusa) | ISO dátum; a rekordot a **dátum + órasorszám** azonosítja; késést a `perc` és/vagy a típus neve jelöli |
 | `igazolasok` | Igazolások érvényességi intervalluma + típus + megjegyzés | A hónaphoz a metsző igazolások tartoznak |

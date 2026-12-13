@@ -17,6 +17,7 @@ from datetime import datetime, timedelta
 
 import kreta_api
 import kreta_api_sync
+import kreta_hazi_csatolmany
 import kreta_orarend_valtozas
 import kreta_sync
 import kreta_tanev
@@ -326,6 +327,9 @@ def init_db():
 
     # Órarendváltozás-figyelés (#132): az orarend új oszlopai + a tábla.
     kreta_orarend_valtozas.ensure_schema(conn)
+
+    # Házi feladat mellékletek (#191): az események jelzőoszlopa + a tábla.
+    kreta_hazi_csatolmany.ensure_schema(conn)
 
     conn.commit()
     conn.close()
@@ -838,6 +842,97 @@ def _log_removed(result):
             f"a takarítás adatvédelem miatt kimaradt (küszöb: {sync_min_ratio():.2f}).")
 
 
+def _ment_hazi_csatolmany(diak_nev, fajlnev, content):
+    """Egy házi melléklet mentése a data kötetre; `(név, relatív út)`.
+
+    Az üzenetek mellékleteitől külön alkönyvtárba (`<diák>/hazi/`) kerül, hogy
+    a két forrás fájlneve ne ütközzön.
+    """
+    target_dir = os.path.join(
+        CSATOLMANYOK_DIR, diak_nev.replace(" ", "_"), "hazi")
+    os.makedirs(target_dir, exist_ok=True)
+    safe_nev = kreta_api.safe_fajlnev(fajlnev)
+    save_path = _unique_path(os.path.join(target_dir, safe_nev))
+    with open(save_path, "wb") as handle:
+        handle.write(content)
+    return (os.path.basename(save_path),
+            os.path.relpath(save_path, CSATOLMANYOK_DIR).replace("\\", "/"))
+
+
+def _hazi_csatolmany_potlas(diak_nev, client, limit=10):
+    """A még le nem töltött házi mellékletek pótlása (max. 3 próba)."""
+    conn = sqlite3.connect(DB_FILE)
+    try:
+        rows = kreta_hazi_csatolmany.missing_downloads(
+            conn, diak_nev, limit=limit)
+        for row in rows:
+            rid, _esemeny_id, uid, fajlnev = row
+            try:
+                content, _content_type = kreta_api_sync.fetch_homework_attachment(
+                    client, uid)
+                nev, utvonal = _ment_hazi_csatolmany(diak_nev, fajlnev, content)
+                kreta_hazi_csatolmany.set_downloaded(conn, rid, utvonal)
+                log(f"      -> Házi melléklet letöltve: {nev} ({len(content)} B)")
+            except Exception as exc:  # noqa: BLE001 — hálózat/parse/méret bármi
+                kreta_hazi_csatolmany.note_failed(conn, rid)
+                log(f"    [FIGYELEM] a házi melléklet nem lett letölve: "
+                    f"{fajlnev} ({kreta_sync.describe_error(exc)})")
+    finally:
+        conn.close()
+
+
+def api_hazi_csatolmanyok(student, client, changed_ids=None):
+    """A házi feladatok mellékleteinek szinkronja (#191).
+
+    1. Az új/változott házik (`changed_ids`) részletét lekéri — itt vannak a
+       `Csatolmanyok` —, a sorokat a `esemeny_csatolmanyok` táblába írja.
+    2. A még nem ellenőrzött házikból (pl. a migráció utáni első futás)
+       legfeljebb 15-öt ellenőriz, hogy néhány futás alatt mindenre sor kerüljön.
+    3. A még le nem töltött fájlokat letölti (alkalmanként max. 10).
+    """
+    diak_nev = student.get("diak_nev", "Ismeretlen")
+    conn = sqlite3.connect(DB_FILE)
+    try:
+        uids = []
+        for kid in changed_ids or []:
+            uid = str(kid or "").strip()
+            if uid and uid not in uids:
+                uids.append(uid)
+        for row in kreta_hazi_csatolmany.unchecked_homeworks(
+                conn, diak_nev, limit=15):
+            uid = str(row[1] or "").strip()
+            if uid and uid not in uids:
+                uids.append(uid)
+
+        if uids:
+            log(f"\n[API] Házi mellékletek ellenőrzése: {len(uids)} házi ...")
+        for uid in uids:
+            sor = conn.execute(
+                "SELECT id FROM esemenyek WHERE diak_nev = ?"
+                " AND esemeny_tipus = 'Házi feladat' AND kreta_id = ?",
+                (diak_nev, uid)).fetchone()
+            if not sor:
+                continue
+            esemeny_id = sor[0]
+            try:
+                detail = kreta_api_sync.fetch_homework_detail(client, uid)
+            except Exception as exc:  # noqa: BLE001 — hálózat/parse bármi
+                log(f"    [FIGYELEM] a házi részlete nem jött le ({uid}): "
+                    f"{kreta_sync.describe_error(exc)}")
+                continue
+            atts = kreta_api.normalize_homework_attachments(detail)
+            rows = kreta_hazi_csatolmany.replace_attachments(
+                conn, esemeny_id, diak_nev, atts)
+            kreta_hazi_csatolmany.mark_checked(conn, esemeny_id)
+            if rows:
+                nevek = ", ".join(r["nev"] for r in rows)
+                log(f"    [MELLÉKLET] {len(rows)} db: {nevek}")
+
+        _hazi_csatolmany_potlas(diak_nev, client)
+    finally:
+        conn.close()
+
+
 def api_provider_hazi(student, client_factory=None):
     """Házi feladatok frissítése az API-ból (a `kreta_id` alapján frissít/ír be)."""
     diak_nev = student.get("diak_nev", "Ismeretlen")
@@ -851,6 +946,12 @@ def api_provider_hazi(student, client_factory=None):
     log(f"  [HÁZI OK] {len(rows)} db házi feladat az API-ból ({uj} db új, "
         f"{result.get('updated', 0)} db frissített).")
     _log_removed(result)
+    try:
+        api_hazi_csatolmanyok(student, client,
+                              result.get("changed_hazi_kreta_ids"))
+    except Exception as exc:  # noqa: BLE001 — a melléklethiba ne állítsa meg a szinkront
+        log(f"  [FIGYELEM] a házi mellékletek szinkronja nem sikerült: "
+            f"{kreta_sync.describe_error(exc)}")
 
 
 def api_provider_szamonkeresek(student, client_factory=None):
@@ -1222,7 +1323,8 @@ def _insert_esemeny(cursor, diak_nev, e, completed_set, existing_hazi, existing_
             UPDATE esemenyek SET tantargy = ?, ertek = ?, szam_ertek = ?,
                 suly_szazalek = ?, bej_datum = ?, hatarido = ?, ertekelo = ?,
                 tipus = ?, mod = ?, tema = ?, cim = ?, tartalom = ?, tanev = ?,
-                tanev_forras = ?, kreta_id = COALESCE(?, kreta_id)
+                tanev_forras = ?, kreta_id = COALESCE(?, kreta_id),
+                csatolmany_ellenorizve = 0
             WHERE id = ?
         ''', (
             e.get('tantargy', ''),
@@ -1357,6 +1459,7 @@ def _remove_stale_events(cursor, diak_nev, tipus, kept, window, result) -> None:
         return
     for rid, hatarido, tantargy in torlendo:
         cursor.execute("DELETE FROM esemenyek WHERE id = ?", (rid,))
+        kreta_hazi_csatolmany.delete_for_event(cursor.connection, rid)
         log(f"  [ELTÁVOLÍTVA] {tipus} | {tantargy} | {hatarido} — a KRÉTA már nem adja.")
     result.setdefault("removed", {})[tipus] = len(torlendo)
 
@@ -1400,7 +1503,7 @@ def save_esemenyek_by_type(diak_nev, esemenyek, completed_set, tipusok, window=N
     """
     tipusok = tuple(tipusok)
     result = {"saved": 0, "updated": 0, "removed": {}, "blocked": {}, "per_type": {},
-              "error": ""}
+              "error": "", "changed_hazi_kreta_ids": []}
     conn = sqlite3.connect(DB_FILE)
     cursor = conn.cursor()
     try:
@@ -1472,6 +1575,11 @@ def save_esemenyek_by_type(diak_nev, esemenyek, completed_set, tipusok, window=N
                     # kimutatásból, hogy ne menjen róla téves push/digest.
                     UPDATED_EVENT_KEYS.setdefault(diak_nev, set()).add(
                         _event_key_from_mapping(e))
+                if (status in ("inserted", "updated")
+                        and tipus == "Házi feladat"):
+                    kreta_id = str(e.get("kreta_id") or "").strip()
+                    if kreta_id:
+                        result["changed_hazi_kreta_ids"].append(kreta_id)
             if skipped:
                 result.setdefault("skipped", {})[tipus] = skipped
                 log(f"  [FIGYELEM] {tipus}: {skipped} sor a letöltött tanéveken "

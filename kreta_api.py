@@ -636,6 +636,15 @@ class KretaApiClient:
     def fetch_homeworks(self, start: date, end: date) -> list[dict]:
         return self._fetch_chunked("sajat/HaziFeladatok", start, end, "Uid", "HataridoDatuma")
 
+    def fetch_homework_detail(self, uid: str) -> dict:
+        """Egy házi feladat részlete — ebben vannak a mellékletek (`Csatolmanyok`).
+
+        A lista-végpont (`sajat/HaziFeladatok`) nem adja a mellékleteket, ezért
+        a szinkron csak az új/változott (és még nem ellenőrzött) háziknál hívja.
+        """
+        data = self._api_get(f"sajat/HaziFeladatok/{uid}")
+        return data if isinstance(data, dict) else {}
+
     def fetch_announced_tests(self, start: date, end: date) -> list[dict]:
         return self._fetch_chunked("sajat/BejelentettSzamonkeresek", start, end, "Uid", "Datum")
 
@@ -763,6 +772,49 @@ class KretaApiClient:
                 f"HTTP {file_response.status_code}: a fájl nem tölthető le")
         return (self._check_size(file_response.content, max_bytes),
                 file_response.headers.get("Content-Type", "application/octet-stream"))
+
+    def download_homework_attachment(
+            self, attachment_uid: str | int,
+            max_bytes: int = MAX_ATTACHMENT_BYTES,
+            _ujraproba: bool = False) -> tuple[bytes, str]:
+        """Házi feladat mellékletének letöltése a mobil API-ból.
+
+        A végpont: `GET https://{institute}.e-kreta.hu/ellenorzo/v3/sajat/
+        Csatolmany/{Uid}` (a `Csatolmanyok[].Uid` a házi részletből). A válasz
+        nyers fájl (`application/octet-stream`), nem JSON — ezért nem a
+        `_api_get`-et használjuk.
+
+        Visszaad: `(tartalom, content_type)`. A fájlnevet a hívó adja a
+        `Csatolmanyok[].Nev` mezőből.
+        """
+        self._ensure_token()
+        assert self.token is not None
+        url = (f"https://{self.token.institute_code}.e-kreta.hu/ellenorzo/v3/"
+               f"sajat/Csatolmany/{attachment_uid}")
+        headers = {
+            "Authorization": f"{self.token.token_type} {self.token.access_token}",
+            "User-Agent": MOBILE_UA,
+            "apiKey": API_KEY,
+        }
+        try:
+            response = self.session.get(url, headers=headers, timeout=self.timeout)
+        except requests.RequestException as exc:
+            raise KretaNetworkError(
+                f"Házi csatolmány-hívás nem sikerült: {exc}") from exc
+
+        if response.status_code == 401:
+            if _ujraproba:
+                raise KretaAuthError(
+                    "A házi csatolmány letöltése 401 maradt a token frissítése után is.")
+            self.refresh()
+            return self.download_homework_attachment(
+                attachment_uid, max_bytes, _ujraproba=True)
+
+        if response.status_code != 200:
+            raise KretaResponseError(
+                f"HTTP {response.status_code}: a házi csatolmány nem tölthető le")
+        return (self._check_size(response.content, max_bytes),
+                response.headers.get("Content-Type", "application/octet-stream"))
 
     @staticmethod
     def _check_size(content: bytes, max_bytes: int) -> bytes:
@@ -946,6 +998,26 @@ def normalize_homework(item: dict) -> dict:
         "bej_datum": hu_date(item.get("RogzitesIdopontja") or item.get("FeladasDatuma")),
         "hatarido": hu_date(item.get("HataridoDatuma")),
     }
+
+
+def normalize_homework_attachments(detail: dict) -> list[dict]:
+    """A házi részlet `Csatolmanyok` listája -> `[{"uid", "nev"}]`.
+
+    A KRÉTA a részletben `{"Uid": "...", "Nev": "...", "Tipus": "Csatolmany"}`
+    alakban adja; a letöltéshez az `Uid` kell, a megjelenítéshez a `Nev`.
+    """
+    rows = []
+    for item in (detail or {}).get("Csatolmanyok") or []:
+        if not isinstance(item, dict):
+            continue
+        uid = _text(item.get("Uid"))
+        if not uid:
+            continue
+        rows.append({
+            "uid": uid,
+            "nev": _text(item.get("Nev")) or f"csatolmany_{uid}",
+        })
+    return rows
 
 
 def normalize_test(item: dict) -> dict:

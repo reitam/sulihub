@@ -416,6 +416,21 @@
             white-space: pre-wrap; word-break: break-word;
             font-size: .84rem; line-height: 1.45;
         }
+        .reszletek-csatolmanyok {
+            margin-top: .45rem; padding: .35rem .55rem; border-left: 3px solid #6c757d;
+            background: #f8f9fa; border-radius: .3rem;
+        }
+        .reszletek-csatolmany-lista {
+            display: flex; flex-direction: column; gap: .2rem;
+        }
+        .reszletek-csatolmany {
+            display: flex; align-items: center; gap: .35rem;
+            font-size: .84rem; color: #0b5ed7; text-decoration: none;
+            word-break: break-word;
+        }
+        .reszletek-csatolmany:hover { text-decoration: underline; }
+        .reszletek-csatolmany i { color: #6c8ac7; flex: 0 0 auto; }
+        .reszletek-csatolmany.is-empty { color: #6c757d; }
         @media (max-width: 575.98px) { .reszletek-meta { grid-template-columns: 1fr; } }
         [data-bs-theme="dark"] .reszletek-hero { background: #1b2a44; border-color: #2c3e5c; }
         [data-bs-theme="dark"] .reszletek-tantargy { color: #e9ecef; }
@@ -425,6 +440,10 @@
         [data-bs-theme="dark"] .reszletek-ertek { color: #e9ecef; }
         [data-bs-theme="dark"] .reszletek-leiras { background: #232a31; border-left-color: #4d8dfd; }
         [data-bs-theme="dark"] .reszletek-leiras-cim { color: #8ab4ff; }
+        [data-bs-theme="dark"] .reszletek-csatolmanyok { background: #232a31; border-left-color: #6c757d; }
+        [data-bs-theme="dark"] .reszletek-csatolmany { color: #8ab4ff; }
+        [data-bs-theme="dark"] .reszletek-csatolmany i { color: #8ab4ff; }
+        [data-bs-theme="dark"] .reszletek-csatolmany.is-empty { color: #aeb9c7; }
         [data-bs-theme="dark"] .reszletek-hero-adat + .reszletek-hero-adat::before { color: #6c7a8d; }
         .feed-main { min-width: 0; }
         .dash-tile .kpi-value { font-size: 1.5rem; font-weight: 700; line-height: 1; }

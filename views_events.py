@@ -14,6 +14,7 @@ from kreta_felhasznalok import biztos_diak, diak_szuro
 from kreta_db import (
     get_db_connection, komment_kulcs_esemeny, komment_szamok,
 )
+from kreta_hazi_csatolmany import attachment_counts, attachments_for_event
 from kreta_paths import DB_FILE
 from views_common import _tanev_from_request, contrast_text, make_bp, normalize_date, tantargy_kulcs
 
@@ -70,6 +71,7 @@ def api_esemenyek():
     elif offset > 0:
         rows = rows[offset:]
     komment_db = komment_szamok(cursor, "esemeny")
+    csatolmany_db = attachment_counts(conn, [r["id"] for r in rows])
 
     esemenyek = []
     for r in rows:
@@ -97,11 +99,47 @@ def api_esemenyek():
             "tartalom": r["tartalom"] or "-",
             "kesz": int(kesz_val or 0),
             "komment_kulcs": kulcs,
-            "komment_db": int(komment_db.get(kulcs, 0))
+            "komment_db": int(komment_db.get(kulcs, 0)),
+            "csatolmany_db": int(csatolmany_db.get(r["id"], 0)),
         })
 
     conn.close()
     return jsonify(esemenyek)
+
+
+@bp.route("/api/esemenyek/<int:esemeny_id>/csatolmanyok")
+def api_esemeny_csatolmanyok(esemeny_id):
+    """Egy esemény (jellemzően házi feladat) mellékletei (#191).
+
+    A részletek modál kattintáskor hívja; a fájl elérési útja a meglévő
+    `/static/csatolmanyok/...` route-pal nyitható meg.
+    """
+    if not os.path.exists(DB_FILE):
+        return jsonify({"status": "ok", "csatolmanyok": []})
+
+    conn = get_db_connection()
+    sor = conn.execute(
+        "SELECT id, diak_nev FROM esemenyek WHERE id = ?", (esemeny_id,)).fetchone()
+    if sor is None:
+        conn.close()
+        return jsonify({"status": "error",
+                        "message": "Az esemény nem található"}), 404
+    biztos_diak(sor["diak_nev"])
+    rows = attachments_for_event(conn, esemeny_id)
+    conn.close()
+    return jsonify({
+        "status": "ok",
+        "id": esemeny_id,
+        "csatolmanyok": [
+            {
+                "id": r["id"],
+                "nev": r["nev"],
+                "utvonal": r["utvonal"],
+                "letoltve": bool(r["utvonal"]),
+            }
+            for r in rows
+        ],
+    })
 
 
 @bp.route("/api/naptar_esemenyek")
@@ -127,6 +165,7 @@ def api_naptar_esemenyek():
 
     cursor.execute(query, params)
     rows = cursor.fetchall()
+    csatolmany_db = attachment_counts(conn, [r["id"] for r in rows])
     conn.close()
 
     mai_datum_str = datetime.now().strftime("%Y-%m-%d")
@@ -191,6 +230,7 @@ def api_naptar_esemenyek():
                 "cim": r["cim"],
                 "tartalom": r["tartalom"],
                 "suly_szazalek": r["suly_szazalek"] if "suly_szazalek" in keys else 0,
+                "csatolmany_db": int(csatolmany_db.get(r["id"], 0)),
             }
         })
 

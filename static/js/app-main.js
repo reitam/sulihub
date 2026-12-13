@@ -281,6 +281,12 @@ $(document).ready(function() {
                         }
                     }
 
+                    let btnCsatHtml = Number(data.csatolmany_db) > 0
+                        ? `<span class="badge bg-secondary" title="${data.csatolmany_db} melléklet a részletekben">
+                               <i class="fa-solid fa-paperclip me-1"></i>${data.csatolmany_db}
+                           </span>`
+                        : '';
+
                     let btnDetailsHtml = `<button class="btn btn-xs btn-outline-primary py-0 px-1 btn-show-details" data-id="${data.id}" data-text="${safeTitle}" title="Részletek megtekintése">
                         <i class="fa-solid fa-magnifying-glass"></i>
                     </button>`;
@@ -295,6 +301,7 @@ $(document).ready(function() {
 
                     return `<div class="d-flex align-items-center gap-1 justify-content-end">
                         ${btnKeszHtml}
+                        ${btnCsatHtml}
                         ${btnKommentHtml}
                         ${btnDetailsHtml}
                     </div>`;
@@ -814,7 +821,7 @@ $(document).ready(function() {
                     tartalom: props.tartalom,
                     suly_szazalek: props.suly_szazalek,
                     kesz: props.kesz
-                }));
+                }), null, eventId);
 
                 let actionContainer = $('#modalActionContainer');
                 actionContainer.empty();
@@ -1137,7 +1144,7 @@ $(document).ready(function() {
         const esemeny = (rawData || []).find(function(x) { return Number(x.id) === id; });
         if (esemeny) {
             reszletekModal(esemeny.esemeny_tipus || 'Esemény részletei',
-                           esemenyReszletekSzoveg(esemeny));
+                           esemenyReszletekSzoveg(esemeny), null, esemeny.id);
         } else {
             reszletekModal('Esemény részletei', $(this).data('text') || '');
         }
@@ -3745,10 +3752,79 @@ $(document).ready(function() {
         $('#detailsModalBody').html(reszletekRender(szoveg));
     }
 
-    function reszletekModal(cim, szoveg) {
+    let reszletekCsatolmanyToken = 0;
+
+    function csatolmanyRelPath(utvonal) {
+        // A DB-ben történetileg több formátum szerepelt; a route-prefixet mi
+        // tesszük elé, a tárolt útból csak a tiszta relatív név kell.
+        return String(utvonal || '')
+            .replace(/\\/g, '/')
+            .replace(/^\/+/, '')
+            .replace(/^.*csatolmanyok\//, '');
+    }
+
+    function csatolmanyIcon(nev) {
+        const ext = String(nev || '').split('.').pop().toLowerCase();
+        if (['jpg', 'jpeg', 'png', 'gif', 'webp', 'heic', 'bmp'].indexOf(ext) >= 0) {
+            return 'fa-file-image';
+        }
+        if (ext === 'pdf') return 'fa-file-pdf';
+        if (['doc', 'docx', 'odt', 'rtf'].indexOf(ext) >= 0) return 'fa-file-word';
+        if (['xls', 'xlsx', 'csv', 'ods'].indexOf(ext) >= 0) return 'fa-file-excel';
+        if (['ppt', 'pptx', 'odp'].indexOf(ext) >= 0) return 'fa-file-powerpoint';
+        if (['zip', 'rar', '7z', 'gz'].indexOf(ext) >= 0) return 'fa-file-zipper';
+        if (['mp4', 'mov', 'avi', 'mkv'].indexOf(ext) >= 0) return 'fa-file-video';
+        if (['mp3', 'wav', 'm4a', 'ogg'].indexOf(ext) >= 0) return 'fa-file-audio';
+        return 'fa-file';
+    }
+
+    function csatolmanyokHtml(rows) {
+        rows = rows || [];
+        if (!rows.length) return '';
+        const linkek = rows.map(function (row) {
+            const nev = String(row.nev || 'melléklet');
+            const rel = csatolmanyRelPath(row.utvonal);
+            if (!rel) {
+                return `<span class="reszletek-csatolmany is-empty"
+                            title="A fájl még nincs letöltve">
+                    <i class="fa-solid ${csatolmanyIcon(nev)}"></i>${escapeHtml(nev)}
+                    <span class="text-muted">(letöltés alatt)</span></span>`;
+            }
+            const url = '/static/csatolmanyok/' +
+                rel.split('/').map(encodeURIComponent).join('/');
+            return `<a class="reszletek-csatolmany" href="${url}"
+                        target="_blank" rel="noopener">
+                <i class="fa-solid ${csatolmanyIcon(nev)}"></i>${escapeHtml(nev)}</a>`;
+        }).join('');
+        return `<div class="reszletek-csatolmanyok">
+            <div class="reszletek-leiras-cim"><i class="fa-solid fa-paperclip me-1"></i>Mellékletek</div>
+            <div class="reszletek-csatolmany-lista">${linkek}</div>
+        </div>`;
+    }
+
+    function reszletekModal(cim, szoveg, csatolmanyok, esemenyId) {
         $('#detailsModalTitle').html(`<i class="fa-solid ${reszletekIcon(cim)} me-2"></i>` +
                                      escapeHtml(cim));
         reszletekBody(szoveg);
+        $('#detailsModalBody').append('<div id="detailsCsatolmanyok"></div>');
+
+        const token = ++reszletekCsatolmanyToken;
+        if (Array.isArray(csatolmanyok)) {
+            $('#detailsCsatolmanyok').html(csatolmanyokHtml(csatolmanyok));
+        } else if (esemenyId && String(cim || '').toLowerCase().indexOf('házi') >= 0) {
+            $.getJSON(`/api/esemenyek/${encodeURIComponent(esemenyId)}/csatolmanyok`)
+                .done(function (res) {
+                    if (token !== reszletekCsatolmanyToken) return;
+                    $('#detailsCsatolmanyok').html(
+                        csatolmanyokHtml((res && res.csatolmanyok) || []));
+                })
+                .fail(function () {
+                    if (token === reszletekCsatolmanyToken) {
+                        $('#detailsCsatolmanyok').empty();
+                    }
+                });
+        }
+
         $('#modalActionContainer').addClass('d-none');
         bootstrap.Modal.getOrCreateInstance(document.getElementById('detailsModal')).show();
     }
@@ -3783,7 +3859,7 @@ $(document).ready(function() {
                         });
                         if (e) {
                             reszletekModal(e.esemeny_tipus || 'Esemény részletei',
-                                           esemenyReszletekSzoveg(e));
+                                           esemenyReszletekSzoveg(e), null, e.id);
                         }
                     });
             });
@@ -3871,6 +3947,10 @@ $(document).ready(function() {
             <span class="${kesz ? 'text-decoration-line-through text-muted' : ''}">
                 <b>${escapeHtml(h.tantargy)}</b> — ${escapeHtml(h.megnevezes)}
             </span>
+            ${Number(h.csatolmany_db) > 0
+                ? `<span class="badge bg-secondary" title="${h.csatolmany_db} melléklet">
+                       <i class="fa-solid fa-paperclip"></i> ${h.csatolmany_db}</span>`
+                : ''}
             <span class="badge bg-light text-body border">${rovid}</span>${nev}
         </div>`;
     }
@@ -3999,6 +4079,10 @@ $(document).ready(function() {
                             return `<div class="ma-het-hat-sor ma-hatarido${kesz ? ' ma-het-kesz' : ''}"
                                         role="button" tabindex="0" data-id="${h.id}">
                                 <span class="badge ${hazi ? 'bg-warning text-dark' : 'bg-danger'}">${hazi ? 'Házi' : 'Számonkérés'}</span>
+                                ${Number(h.csatolmany_db) > 0
+                                    ? `<span class="badge bg-secondary" title="${h.csatolmany_db} melléklet">
+                                           <i class="fa-solid fa-paperclip"></i> ${h.csatolmany_db}</span>`
+                                    : ''}
                                 <span class="ma-het-tantargy">${escapeHtml(h.tantargy)}</span>
                                 <span class="ma-het-hat-nev">— ${escapeHtml(h.megnevezes)}</span>
                             </div>`;
@@ -4146,7 +4230,8 @@ $(document).ready(function() {
         if (!h) return;
         // A /api/ma ISO-dátumot ad; a közös részletek-modál magyar formátumot vár.
         const adat = Object.assign({}, h, { hatarido: fmtIsoToHu(h.hatarido) });
-        reszletekModal(h.esemeny_tipus || 'Esemény részletei', esemenyReszletekSzoveg(adat));
+        reszletekModal(h.esemeny_tipus || 'Esemény részletei',
+                       esemenyReszletekSzoveg(adat), null, h.id);
     }
 
     $('#ma-pane').on('click', '.ma-hatarido', function(e) {

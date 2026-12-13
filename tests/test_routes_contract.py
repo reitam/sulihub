@@ -34,6 +34,7 @@ EXPECTED_RULES = [
     ("/api/digest/settings", ["GET", "PUT"]),
     ("/api/esemeny/statusz", ["POST"]),
     ("/api/esemenyek", ["GET"]),
+    ("/api/esemenyek/<int:esemeny_id>/csatolmanyok", ["GET"]),
     ("/api/esemenyek/export.xlsx", ["GET"]),
     ("/api/hianyzas-mintazat", ["GET"]),
     ("/api/hianyzasok", ["GET"]),

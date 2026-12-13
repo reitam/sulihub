@@ -609,6 +609,14 @@ def api_ma():
             })
     except sqlite3.Error as exc:
         print(f"[Ma] határidők: {exc}")
+    try:
+        from kreta_hazi_csatolmany import attachment_counts
+        csat_db = attachment_counts(
+            conn, [h["id"] for h in valasz["hataridok"]])
+        for h in valasz["hataridok"]:
+            h["csatolmany_db"] = int(csat_db.get(h["id"], 0))
+    except sqlite3.Error:
+        pass
 
     # 3) Friss jegyek (az elmúlt 7 nap; a #147 szerint a bekerülés dátuma számít)
     try:

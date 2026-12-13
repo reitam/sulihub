@@ -283,6 +283,12 @@ felülírásba — a többi a config-értéken marad.
   (vagy javítja a szöveget/témát), a **meglévő sor frissül** — nem keletkezik második
   bejegyzés a régi dátumra. A KRÉTA-ból **törölt** (visszavont) dolgozat/házi sora a
   következő szinkronnál **eltűnik**; az „Elkészült” jelölés és a „bekerült” időpont marad.
+- **Házi mellékletek:** a KRÉTA-ban a házi feladathoz csatolt fájlok (fotó, PDF, DOCX)
+  **letöltődnek** a data kötetre, és az esemény **részletek modáljában** név szerint,
+  ikonnal jelennek meg — kattintásra a böngészőben nyílnak meg. A táblázatban és a Ma
+  fülön a **gemkapocs-jelvény** mutatja a mellékletek számát. A letöltés a házi
+  részletéből (`sajat/HaziFeladatok/{Uid}` → `Csatolmanyok`) és a
+  `sajat/Csatolmany/{Uid}` végpontból történik; hiba esetén legfeljebb 3 próbát tesz.
 
 ### 🚸 Hiányzások és késések
 - Saját „Hiányzások" fül: **havi összesítő** (igazolt óra, igazolatlan óra, késések

@@ -67,13 +67,25 @@ subprocess.run([sys.executable, "kreta_playwright.py", "--init-db"], cwd=str(ROO
 today = date.today()
 tanev = f"{today.year}/{today.year + 1}" if today.month >= 9 else f"{today.year - 1}/{today.year}"
 conn = sqlite3.connect(db)
-conn.execute(
+cur = conn.execute(
     "INSERT INTO esemenyek (diak_nev, esemeny_tipus, tantargy, ertek, szam_ertek,"
     " bej_datum, hatarido, ertekelo, tipus, mod, tema, cim, tartalom, kesz, suly_szazalek,"
-    " tanev, tanev_forras)"
-    " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+    " tanev, tanev_forras, csatolmany_ellenorizve)"
+    " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,1)",
     ("Teszt Elek", "Házi feladat", "Magyar nyelv", "", 0, "2026. 11. 05.",
      HATARIDO_HU, "Minta Gáborné", "", "", "", "", LEIRAS, 0, 0, tanev, "teszt"),
+)
+esemeny_id = cur.lastrowid
+
+# Egy letöltött házi melléklet (#191): a fájl + a DB-sor.
+csat_dir = work / "csatolmanyok" / "Teszt_Elek" / "hazi"
+csat_dir.mkdir(parents=True)
+(csat_dir / "proba.jpg").write_bytes(b"\xff\xd8\xff" + b"0" * 32)
+conn.execute(
+    "INSERT INTO esemeny_csatolmanyok"
+    " (esemeny_id, diak_nev, kreta_uid, fajlnev, utvonal, proba, letrehozva)"
+    " VALUES (?, 'Teszt Elek', '7001', 'proba.jpg', ?, 0, '')",
+    (esemeny_id, "Teszt_Elek/hazi/proba.jpg"),
 )
 conn.commit()
 conn.close()
@@ -118,11 +130,18 @@ try:
             }));
         const leiras = Array.from(document.querySelectorAll('#detailsModal .reszletek-leiras-szoveg'))
             .map(el => el.textContent.trim());
+        const csatolmanyok = Array.from(
+                document.querySelectorAll('#detailsModal .reszletek-csatolmany'))
+            .map(el => ({
+                text: el.textContent.trim(),
+                href: el.getAttribute('href') || ''
+            }));
         return {
             title: (document.querySelector('#detailsModalTitle') || {}).textContent.trim(),
             hero: !!document.querySelector('#detailsModal .reszletek-hero'),
             meta: meta,
-            leiras: leiras
+            leiras: leiras,
+            csatolmanyok: csatolmanyok
         };
     }"""
 
@@ -146,6 +165,7 @@ try:
         if target:
             target.click()
             page.wait_for_selector("#detailsModal.show", timeout=15000)
+            page.wait_for_selector("#detailsModal .reszletek-csatolmany", timeout=8000)
             page.wait_for_timeout(400)
             calendar = page.evaluate(MODAL_JS)
             page.screenshot(path=str(work / "naptar_modál.png"))
@@ -164,6 +184,15 @@ try:
         ok(len(leiras) == 1, f"egy leírás-blokk: {len(leiras)}")
         ok(leiras and "módon: módja, ideje" in leiras[0],
            f"a leírás a saját blokkjában, kettősponttal együtt: {leiras[0][:60]!r}...")
+        csat = calendar.get("csatolmanyok") or []
+        ok(len(csat) == 1, f"a házi melléklete megjelenik: {csat}")
+        ok(bool(csat) and csat[0].get("href", "").endswith(
+                "/static/csatolmanyok/Teszt_Elek/hazi/proba.jpg"),
+           f"a melléklet linkje a fájlra mutat: {csat[0].get('href') if csat else '-'}")
+        if csat:
+            with urllib.request.urlopen(base + csat[0]["href"], timeout=5) as r:
+                ok(r.status == 200 and r.read(3) == b"\xff\xd8\xff",
+                   "a melléklet a felületről letölthető")
 
         print("\n2) Ugyanaz az esemény az esemény-táblából")
         page.click("#esemenyek-tab")
@@ -180,6 +209,7 @@ try:
             if "Magyar nyelv" in row_text:
                 b.click()
                 page.wait_for_selector("#detailsModal.show", timeout=15000)
+                page.wait_for_selector("#detailsModal .reszletek-csatolmany", timeout=8000)
                 page.wait_for_timeout(400)
                 table = page.evaluate(MODAL_JS)
                 break
@@ -191,6 +221,8 @@ try:
            "a leírás-blokk szövege azonos a két nézetben")
         ok(not any("módon" in (m.get("ertek") or "") for m in table.get("meta") or []),
            "a táblában sem kerül a leírás a meta sorokba")
+        ok(table.get("csatolmanyok") == calendar.get("csatolmanyok"),
+           "a melléklet a táblából nyitott modálban is ugyanaz")
 
         browser.close()
 finally:
