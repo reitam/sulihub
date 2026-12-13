@@ -161,9 +161,11 @@ from kreta_exports import bp as _exports_bp  # noqa: E402
 import kreta_archive  # noqa: E402
 from views_pages import bp as _pages_bp  # noqa: E402
 from views_beallitasok import bp as _beallitasok_bp  # noqa: E402
+from views_uzenet_kuldes import bp as _uzenet_kuldes_bp  # noqa: E402
 
 for _bp in (_pages_bp, _events_bp, _orarend_bp, _messages_bp, _absences_bp,
-            _stats_bp, _rewards_bp, _exports_bp, _search_bp, _beallitasok_bp):
+            _stats_bp, _rewards_bp, _exports_bp, _search_bp, _beallitasok_bp,
+            _uzenet_kuldes_bp):
     app.register_blueprint(_bp)
 
 

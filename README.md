@@ -175,6 +175,23 @@ a saját szerveren maradnak.
 - **Nem belépés és nem jogosultsági határ:** nincs jelszó/PIN, a testvérek adatai
  bármikor megtekinthetők; a profil csak kényelmi beállítás, eszközönként tárolva.
 
+### ✉️ Üzenetek és üzenetküldés
+- A **Beérkezett üzenetek** fül továbbra is letölti és olvashatóvá teszi a KRÉTA
+  üzeneteket (teljes törzzsel, csatolmányokkal, helyi olvasottsággal).
+- **Új üzenet** küldése a felületről (**csak szülői szintű fiókkal**: `szulo`/`admin`;
+  a `gyerek` szerep 403-at kap, és a gomb sem látszik; nyitott módban a helyi
+  felhasználó küldhet). A címzettek **gyerekenként** a saját KRÉTA-fiókból jönnek:
+  Tanárok, Osztályfőnökök, Igazgatóság, Adminisztrátorok. A címzettlista
+  **cache-elve** van (heti frissítés + kézi „Címzettek frissítése”).
+- A KRÉTA **iskola-szintű korlátját** a felület a kiválasztott gyereknél kiírja
+  (pl. „ma még 2 üzenet”, „egy üzenetben egy címzett”, vagy „nincs napi korlát”);
+  a küldés előtt a szerver is frissiben ellenőrzi. A korlát iskolánként/fiókonként
+  eltérő lehet; a SuliHub nem kerüli meg.
+- Küldés előtt **megerősítő ablak** mutatja a gyereket, a címzettet, a tárgyat és a
+  szöveget; a küldésről helyi **audit** készül (címzett, tárgy, idő, státusz; a
+  szöveget nem tárolja). Első körben **nincs tömeges küldés, körlevél, válasz és
+  csatolmány** — egy üzenet, egy címzett, manuálisan.
+
 ### 🔐 Fiókok (opcionális)
 
 Alapból **nincs belépés** — a profilválasztó működik. Ha a `config.json`-ban

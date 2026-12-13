@@ -3356,6 +3356,330 @@ $(document).ready(function() {
         openUzenetModal(msg);
     });
 
+    // ── Új KRÉTA e-Üzenet (#192) ────────────────────────────────────────────
+    const ujUzenet = {
+        diak: '',
+        kategoriak: [],
+        korlat: null,
+        cimzett: null,
+        step: 'form'
+    };
+
+    function ujUzenetKorlatHtml() {
+        const k = ujUzenet.korlat;
+        const $box = $('#ujUzenetKorlat');
+        $box.removeClass('alert-info alert-warning alert-danger alert-success');
+        if (!k || k.elerheto === false) {
+            $box.addClass('alert-warning').html(
+                '<i class="fa-solid fa-triangle-exclamation me-1"></i>' +
+                'A KRÉTA üzenetkorlátja most nem kérdezhető le; a küldés biztonsági okból szünetel.');
+            $('#btnUjUzenetTovabb').prop('disabled', true);
+            return false;
+        }
+        const egy = k.egy_cimzett
+            ? ' Egy üzenetben egy címzett lehet.' : '';
+        if (k.korlatozva) {
+            if (Number(k.meg_ma) > 0) {
+                $box.addClass('alert-info').html(
+                    '<i class="fa-solid fa-circle-info me-1"></i>' +
+                    'A KRÉTA iskola beállítása szerint ma még <b>' +
+                    Number(k.meg_ma) + '</b> üzenet küldhető.' + egy);
+                $('#btnUjUzenetTovabb').prop('disabled', false);
+                return true;
+            }
+            $box.addClass('alert-danger').html(
+                '<i class="fa-solid fa-ban me-1"></i>' +
+                'Ma már nem küldhető üzenet: a KRÉTA napi korlátja elfogyott.');
+            $('#btnUjUzenetTovabb').prop('disabled', true);
+            return false;
+        }
+        $box.addClass('alert-success').html(
+            '<i class="fa-solid fa-circle-check me-1"></i>' +
+            'A KRÉTA-fiókhoz nincs napi üzenetkorlát.' + egy);
+        $('#btnUjUzenetTovabb').prop('disabled', false);
+        return true;
+    }
+
+    function ujUzenetBetoltKorlat() {
+        const diak = ujUzenet.diak;
+        if (!diak) return;
+        ujUzenet.korlat = null;
+        ujUzenetKorlatHtml();
+        $.getJSON('/api/uzenetek/korlat?diak=' + encodeURIComponent(diak))
+            .done(function(res) {
+                if (res && res.status === 'ok' && res.korlat) {
+                    ujUzenet.korlat = res.korlat;
+                } else {
+                    ujUzenet.korlat = { elerheto: false };
+                }
+                ujUzenetKorlatHtml();
+            })
+            .fail(function(xhr) {
+                ujUzenet.korlat = { elerheto: false };
+                ujUzenetKorlatHtml();
+                const msg = (xhr.responseJSON && xhr.responseJSON.message) || '';
+                if (msg) $('#ujUzenetKorlat').append(' ' + escapeHtml(msg));
+            });
+    }
+
+    function ujUzenetKategoriakRender() {
+        const $kat = $('#ujUzenetKategoria');
+        const elozo = $kat.val();
+        $kat.empty();
+        ujUzenet.kategoriak.forEach(function(k) {
+            $kat.append($('<option>').val(k.kod)
+                .text(k.nev + ' (' + (k.cimzettek || []).length + ')'));
+        });
+        if (!ujUzenet.kategoriak.length) {
+            $kat.append('<option value="">Nincs címzettlista</option>');
+        } else if (elozo && ujUzenet.kategoriak.some(function(k) { return k.kod === elozo; })) {
+            $kat.val(elozo);
+        }
+        ujUzenetCimzettekRender();
+    }
+
+    function ujUzenetCimzettekRender() {
+        const kod = $('#ujUzenetKategoria').val();
+        const kereses = ($('#ujUzenetKeres').val() || '').trim().toLowerCase();
+        const $sel = $('#ujUzenetCimzett');
+        $sel.empty();
+        const kat = ujUzenet.kategoriak.find(function(k) { return k.kod === kod; });
+        if (!kat) return;
+        (kat.cimzettek || []).forEach(function(c) {
+            const resz = [];
+            if (c.titulus && c.titulus !== 'nincs') resz.push(c.titulus);
+            if (c.osztaly) resz.push(c.osztaly);
+            const teljes = c.nev + (resz.length ? ' (' + resz.join(', ') + ')' : '');
+            if (kereses && teljes.toLowerCase().indexOf(kereses) < 0) return;
+            $sel.append($('<option>').val(c.kreta_azonosito).text(teljes));
+        });
+        if (!$sel.children().length) {
+            $sel.append('<option value="">Nincs találat</option>');
+        }
+    }
+
+    function ujUzenetFrissitveSzoveg(frissitve, stale) {
+        if (!frissitve) return 'Még nincs címzettlista.';
+        return 'Utoljára frissítve: ' + frissitve + (stale ? ' (frissítés ajánlott)' : '');
+    }
+
+    function ujUzenetFrissit() {
+        const diak = ujUzenet.diak;
+        if (!diak) return;
+        const $btn = $('#btnUjUzenetFrissit');
+        $btn.prop('disabled', true)
+            .html('<i class="fa-solid fa-spinner fa-spin me-1"></i>Frissítés...');
+        $('#ujUzenetFrissitve').text('Címzettlista frissítése...');
+        $.ajax({
+            url: '/api/uzenetek/cimzettek/frissites',
+            type: 'POST',
+            contentType: 'application/json',
+            data: JSON.stringify({ diak: diak })
+        }).done(function(res) {
+            if (res && res.status === 'ok') {
+                ujUzenet.kategoriak = res.kategoriak || [];
+                ujUzenetKategoriakRender();
+                $('#ujUzenetFrissitve').text(ujUzenetFrissitveSzoveg(res.frissitve, false));
+            } else {
+                $('#ujUzenetFrissitve').text((res && res.message) || 'A frissítés nem sikerült.');
+            }
+        }).fail(function(xhr) {
+            const msg = (xhr.responseJSON && xhr.responseJSON.message) || 'A címzettlista frissítése nem sikerült.';
+            $('#ujUzenetFrissitve').text(msg);
+        }).always(function() {
+            $btn.prop('disabled', false)
+                .html('<i class="fa-solid fa-rotate me-1"></i>Címzettek frissítése');
+        });
+    }
+
+    function ujUzenetBetoltCimzettek() {
+        const diak = ujUzenet.diak;
+        if (!diak) return;
+        $.getJSON('/api/uzenetek/cimzettek?diak=' + encodeURIComponent(diak))
+            .done(function(res) {
+                if (!res || res.status !== 'ok') return;
+                ujUzenet.kategoriak = res.kategoriak || [];
+                ujUzenetKategoriakRender();
+                $('#ujUzenetFrissitve').text(ujUzenetFrissitveSzoveg(res.frissitve, res.stale));
+                if (!ujUzenet.kategoriak.length || res.stale) {
+                    ujUzenetFrissit();
+                }
+            })
+            .fail(function(xhr) {
+                const msg = (xhr.responseJSON && xhr.responseJSON.message) || 'A címzettlista nem tölthető be.';
+                $('#ujUzenetFrissitve').text(msg);
+            });
+    }
+
+    function ujUzenetAuditBetolt() {
+        const diak = ujUzenet.diak;
+        if (!diak) { $('#ujUzenetAudit').empty(); return; }
+        $.getJSON('/api/uzenetek/kuldott?diak=' + encodeURIComponent(diak))
+            .done(function(res) {
+                const rows = (res && res.rows) || [];
+                if (!rows.length) {
+                    $('#ujUzenetAudit').html('<div class="text-muted">Ebből az appból még nem küldtél üzenetet ehhez a gyermekhez.</div>');
+                    return;
+                }
+                let html = '<div class="fw-bold mb-1"><i class="fa-solid fa-paper-plane me-1"></i>Legutóbb küldött</div>';
+                html += '<div class="table-responsive"><table class="table table-sm table-borderless mb-0"><tbody>';
+                rows.slice(0, 5).forEach(function(r) {
+                    const ok = r.statusz === 'ok';
+                    const badge = ok ? '<span class="badge bg-success">elküldve</span>'
+                        : (r.statusz === 'korlat' ? '<span class="badge bg-warning text-dark">korlát</span>'
+                                                   : '<span class="badge bg-danger">hiba</span>');
+                    html += '<tr><td class="text-muted" style="white-space:nowrap">' +
+                        escapeHtml(r.letrehozva || '') + '</td><td>' +
+                        escapeHtml(r.cimzett_nev || '') + '</td><td>' +
+                        escapeHtml(r.targy || '') + '</td><td>' + badge + '</td></tr>';
+                });
+                html += '</tbody></table></div>';
+                $('#ujUzenetAudit').html(html);
+            });
+    }
+
+    function ujUzenetStep(step) {
+        ujUzenet.step = step;
+        const confirm = step === 'confirm';
+        $('#ujUzenetFormStep').toggleClass('d-none', confirm);
+        $('#ujUzenetConfirmStep').toggleClass('d-none', !confirm);
+        $('#btnUjUzenetMegse').toggleClass('d-none', confirm);
+        $('#btnUjUzenetVissza').toggleClass('d-none', !confirm);
+        $('#btnUjUzenetTovabb').toggleClass('d-none', confirm);
+        $('#btnUjUzenetKuldes').toggleClass('d-none', !confirm);
+        $('#ujUzenetModalTitle').html(confirm
+            ? '<i class="fa-solid fa-circle-check me-2"></i>Küldés megerősítése'
+            : '<i class="fa-solid fa-pen-to-square me-2"></i>Új üzenet');
+    }
+
+    function ujUzenetFormReset() {
+        ujUzenet.cimzett = null;
+        ujUzenet.korlat = null;
+        ujUzenet.kategoriak = [];
+        $('#btnUjUzenetTovabb').prop('disabled', true);
+        $('#ujUzenetTargy').val('');
+        $('#ujUzenetSzoveg').val('');
+        $('#ujUzenetKeres').val('');
+        $('#ujUzenetKategoria').empty();
+        $('#ujUzenetCimzett').empty();
+        $('#ujUzenetFrissitve').text('');
+        $('#ujUzenetAudit').empty();
+        ujUzenetStep('form');
+        const filter = $('#uzenetFilterDiak').val();
+        if (filter && $('#ujUzenetDiak option[value="' + filter.replace(/"/g, '\\"') + '"]').length) {
+            $('#ujUzenetDiak').val(filter);
+        } else if ($('#ujUzenetDiak option').length) {
+            $('#ujUzenetDiak').prop('selectedIndex', 0);
+        }
+    }
+
+    function ujUzenetDiakValtas() {
+        ujUzenet.diak = $('#ujUzenetDiak').val() || '';
+        ujUzenet.kategoriak = [];
+        ujUzenetKategoriakRender();
+        $('#ujUzenetFrissitve').text('');
+        $('#ujUzenetAudit').empty();
+        ujUzenetBetoltKorlat();
+        ujUzenetBetoltCimzettek();
+        ujUzenetAuditBetolt();
+    }
+
+    function ujUzenetTovabb() {
+        const diak = $('#ujUzenetDiak').val();
+        const kategoria = $('#ujUzenetKategoria').val();
+        const cimzettId = $('#ujUzenetCimzett').val();
+        const targy = ($('#ujUzenetTargy').val() || '').trim();
+        const szoveg = ($('#ujUzenetSzoveg').val() || '').trim();
+        if (!diak || !kategoria || !cimzettId || Number(cimzettId) <= 0) {
+            alert('Válassz gyermeket, kategóriát és címzettet.');
+            return;
+        }
+        if (!targy) { alert('A tárgy nem lehet üres.'); return; }
+        if (!szoveg) { alert('Az üzenet nem lehet üres.'); return; }
+        if (!ujUzenet.korlat || ujUzenet.korlat.elerheto === false) {
+            alert('A KRÉTA üzenetkorlátja nem ellenőrizhető, ezért most nem küldhető üzenet.');
+            return;
+        }
+        if (ujUzenet.korlat.korlatozva && Number(ujUzenet.korlat.meg_ma) <= 0) {
+            alert('A KRÉTA napi üzenetkorlátja elfogyott.');
+            return;
+        }
+        const opt = $('#ujUzenetCimzett option:selected');
+        ujUzenet.cimzett = {
+            kreta_azonosito: Number(cimzettId),
+            nev: opt.text()
+        };
+        $('#ujUzenetConfirmText').html(
+            '<div class="mb-1"><b>Gyermek:</b> ' + escapeHtml(diak) + '</div>' +
+            '<div class="mb-1"><b>Címzett:</b> ' + escapeHtml(ujUzenet.cimzett.nev) + '</div>' +
+            '<div class="mb-1"><b>Tárgy:</b> ' + escapeHtml(targy) + '</div>' +
+            '<div class="mb-1"><b>Üzenet:</b></div>' +
+            '<div class="border rounded p-2 bg-light" style="white-space:pre-wrap">' +
+            escapeHtml(szoveg) + '</div>'
+        );
+        ujUzenetStep('confirm');
+    }
+
+    $('#btnUjUzenet').on('click', function() {
+        if (!$('#ujUzenetDiak option').length) {
+            alert('Nincs kiválasztható gyermek.');
+            return;
+        }
+        ujUzenetFormReset();
+        bootstrap.Modal.getOrCreateInstance(
+            document.getElementById('ujUzenetModal')).show();
+    });
+
+    $('#ujUzenetModal').on('shown.bs.modal', function() {
+        ujUzenetDiakValtas();
+    });
+    $('#ujUzenetModal').on('hidden.bs.modal', function() {
+        ujUzenetStep('form');
+    });
+    $('#ujUzenetDiak').on('change', ujUzenetDiakValtas);
+    $('#ujUzenetKategoria').on('change', ujUzenetCimzettekRender);
+    $('#ujUzenetKeres').on('input', ujUzenetCimzettekRender);
+    $('#btnUjUzenetFrissit').on('click', ujUzenetFrissit);
+    $('#btnUjUzenetVissza').on('click', function() { ujUzenetStep('form'); });
+    $('#btnUjUzenetTovabb').on('click', ujUzenetTovabb);
+    $('#btnUjUzenetKuldes').on('click', function() {
+        if (ujUzenet.step !== 'confirm' || !ujUzenet.cimzett) return;
+        const $btn = $(this);
+        if ($btn.prop('disabled')) return;
+        const diak = $('#ujUzenetDiak').val();
+        const kategoria = $('#ujUzenetKategoria').val();
+        const targy = ($('#ujUzenetTargy').val() || '').trim();
+        const szoveg = ($('#ujUzenetSzoveg').val() || '').trim();
+        $btn.prop('disabled', true)
+            .html('<i class="fa-solid fa-spinner fa-spin me-1"></i>Küldés...');
+        $.ajax({
+            url: '/api/uzenetek/kuldes',
+            type: 'POST',
+            contentType: 'application/json',
+            data: JSON.stringify({
+                diak: diak,
+                kategoria: kategoria,
+                kreta_azonosito: ujUzenet.cimzett.kreta_azonosito,
+                targy: targy,
+                szoveg: szoveg,
+                megerosites: true
+            })
+        }).done(function(res) {
+            bootstrap.Modal.getOrCreateInstance(
+                document.getElementById('ujUzenetModal')).hide();
+            alert((res && res.message) || 'Az üzenet elküldve.');
+            ujUzenetBetoltKorlat();
+            ujUzenetAuditBetolt();
+        }).fail(function(xhr) {
+            const msg = (xhr.responseJSON && xhr.responseJSON.message) || 'Az üzenet küldése nem sikerült.';
+            alert(msg);
+            ujUzenetBetoltKorlat();
+            ujUzenetAuditBetolt();
+        }).always(function() {
+            $btn.prop('disabled', false).text('Biztosan elküldöm');
+        });
+    });
+
     // Naptárbejegyzés: Google Naptár (előre kitöltött esemény) — Kaneo #47
     $(document).on('click', '.btn-naptar-google, #btnUzenetNaptarGoogle', function(e) {
         e.preventDefault();

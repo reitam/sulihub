@@ -593,6 +593,44 @@ class KretaApiClient:
         return self._request(url, params=params,
                              headers={"X-Uzenet-Lokalizacio": "hu-HU"})
 
+    def _eadmin_post(self, path: str, payload: dict,
+                     retry_auth: bool = True) -> Any:
+        """eAdmin POST (üzenetküldés) — a böngészős kliens fejléceivel.
+
+        A GET-ekhez elég a lokalizáció, a küldéshez a KRÉTA webes kliense a
+        `x-csrf`, `x-uzenet-json-formatum` és `x-uzenet-verzio-szam` fejléceket
+        is küldi; ezek nélkül a szerver 400/403-at adhat.
+        """
+        self._ensure_token()
+        assert self.token is not None
+        url = f"{EADMIN_BASE}/{path.lstrip('/')}"
+        headers = {
+            "Authorization": f"{self.token.token_type} {self.token.access_token}",
+            "User-Agent": MOBILE_UA,
+            "X-Uzenet-Lokalizacio": "hu-HU",
+            "x-csrf": "1",
+            "x-uzenet-json-formatum": "CamelCase",
+            "x-uzenet-verzio-szam": "1.2.3",
+        }
+        try:
+            response = self.session.post(url, json=payload, headers=headers,
+                                         timeout=self.timeout)
+        except requests.RequestException as exc:
+            raise KretaNetworkError(f"Üzenetküldési hívás nem sikerült: {exc}") from exc
+        if response.status_code == 401 and retry_auth:
+            self._refresh_or_login()
+            return self._eadmin_post(path, payload, retry_auth=False)
+        if response.status_code not in (200, 201, 204):
+            body = (response.text or "")[:300].replace("\n", " ")
+            raise KretaResponseError(
+                f"HTTP {response.status_code}: {body}")
+        if not response.content:
+            return {}
+        try:
+            return response.json()
+        except ValueError:
+            return {"raw": (response.text or "")[:200]}
+
     # -- adatkörök --
     def fetch_omissions(self, start: date, end: date) -> list[dict]:
         items: dict[str, dict] = {}
@@ -717,6 +755,52 @@ class KretaApiClient:
 
     def fetch_message_detail(self, mailbox_id: str | int) -> dict:
         return self._eadmin_get(f"kommunikacio/postaladaelemek/{mailbox_id}")
+
+    # -- e-Üzenet küldés: címzettek és korlátok (#192) --
+    def fetch_message_limits(self) -> dict:
+        """A fiók üzenetküldési korlátai (napi darab, egy címzett)."""
+        data = self._eadmin_get("kommunikacio/uzenetek/kuldhetok/korlat")
+        return data if isinstance(data, dict) else {}
+
+    def fetch_addressable_types(self) -> list[dict]:
+        """A fiók által címezhető kategóriák (TANAROK, OSZTALYFONOKOK, …)."""
+        data = self._eadmin_get("kommunikacio/cimezhetotipusok")
+        return data if isinstance(data, list) else []
+
+    def fetch_addressee_types(self) -> list[dict]:
+        """A címzett-típus szótár (TANAR, OSZTALYFONOK, IGAZGATOSAG, …)."""
+        data = self._eadmin_get("adatszotarak/cimzetttipusok")
+        return data if isinstance(data, list) else []
+
+    def fetch_teachers(self) -> list[dict]:
+        data = self._eadmin_get("kreta/alkalmazottak/tanar")
+        return data if isinstance(data, list) else []
+
+    def fetch_class_masters(self) -> list[dict]:
+        data = self._eadmin_get("kreta/alkalmazottak/oszalyfonok")
+        return data if isinstance(data, list) else []
+
+    def fetch_directors(self) -> list[dict]:
+        data = self._eadmin_get("kreta/alkalmazottak/igazgatosag")
+        return data if isinstance(data, list) else []
+
+    def fetch_administrators(self) -> list[dict]:
+        data = self._eadmin_get("kreta/alkalmazottak/adminisztrator")
+        return data if isinstance(data, list) else []
+
+    def send_message(self, recipient: dict, subject: str, text: str) -> Any:
+        """Új e-Üzenet küldése egy címzettnek.
+
+        A `recipient` a cache-elt címzett payloadja:
+        `{azonosito, kretaAzonosito, nev, tipus}`. A KRÉTA a címzettlistát
+        `cimzettLista` néven várja; a tárgy/szöveg `targy`/`szoveg`.
+        """
+        payload = {
+            "cimzettLista": [recipient],
+            "targy": subject,
+            "szoveg": text,
+        }
+        return self._eadmin_post("kommunikacio/uzenetek", payload)
 
     def download_attachment(self, attachment_id: str | int,
                             max_bytes: int = MAX_ATTACHMENT_BYTES,

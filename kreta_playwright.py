@@ -19,6 +19,7 @@ import kreta_api
 import kreta_api_sync
 import kreta_hazi_csatolmany
 import kreta_orarend_valtozas
+import kreta_uzenet_kuldes
 import kreta_sync
 import kreta_tanev
 from kreta_paths import CSATOLMANYOK_DIR as _PATHS_CSATOLMANYOK_DIR
@@ -330,6 +331,9 @@ def init_db():
 
     # Házi feladat mellékletek (#191): az események jelzőoszlopa + a tábla.
     kreta_hazi_csatolmany.ensure_schema(conn)
+
+    # e-Üzenet küldés (#192): címzett-cache + audit táblák.
+    kreta_uzenet_kuldes.ensure_schema(conn)
 
     conn.commit()
     conn.close()
