@@ -743,6 +743,10 @@
             white-space: nowrap;
             vertical-align: middle;
         }
+        /* Melléklet-jelző a saját oszlopában (#191): kattintható badge,
+           ami a részletek modált nyitja meg (a letöltési linkekkel). */
+        .btn-csat-megnyit { cursor: pointer; }
+        .btn-csat-megnyit:hover { background-color: #5c636a !important; }
         
         .fc .fc-toolbar-title { font-size: 1.2rem; font-weight: bold; color: #333; }
         .fc-event { 
@@ -1743,7 +1747,9 @@
                             <th style="width: 140px;">Értékelő / Tanár</th>
                             <th>Részletek / Leírás</th>
                             <th style="width: 110px;" title="Amikor az adat a SuliHubba bekerült. A KRÉTA bejegyzés dátumától eltérhet, ha a tanár később tette közzé.">Bekerült</th>
-                            <th style="width: 150px;" class="text-end">Műveletek</th>
+                            <th style="width: 72px;" class="text-center"
+                                title="A bejegyzés mellékleteinek száma (a részletek modálban nyithatók meg).">Melléklet</th>
+                            <th style="width: 170px;" class="text-end">Műveletek</th>
                         </tr>
                     </thead>
                     <tbody></tbody>

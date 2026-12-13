@@ -92,13 +92,14 @@ $(document).ready(function() {
         columnDefs: [
             { targets: 0, responsivePriority: 1 },   // Diák (avatar)
             { targets: 2, responsivePriority: 2 },   // Tantárgy
-            { targets: 9, responsivePriority: 3 },   // Műveletek (mindig látszik mobilon)
+            { targets: 10, responsivePriority: 3 },  // Műveletek (mindig látszik mobilon)
             { targets: 3, responsivePriority: 4 },   // Érték / Mód (mobilon rejtve)
             { targets: 4, responsivePriority: 5 },   // Bejegyzés dátuma (mobilon rejtve)
             { targets: 1, responsivePriority: 6 },   // Típus
             { targets: 7, responsivePriority: 7 },   // Részletek / Leírás
             { targets: 6, responsivePriority: 8 },   // Értékelő / tanár
-            { targets: 8, responsivePriority: 9 }    // Bekerült (a SuliHub first seen)
+            { targets: 8, responsivePriority: 9 },   // Bekerült (a SuliHub first seen)
+            { targets: 9, responsivePriority: 10 }   // Melléklet (mobilon rejtve)
         ],
         pageLength: 25,
         order: [[4, 'desc']],
@@ -256,6 +257,23 @@ $(document).ready(function() {
                 }
             },
             {
+                data: 'csatolmany_db',
+                orderable: false,
+                searchable: false,
+                className: 'text-center',
+                render: function(data, type, row) {
+                    if (type !== 'display') return data || 0;
+                    let db = Number(data) || 0;
+                    if (!db) return '<span class="text-muted">-</span>';
+                    // Kattintásra a részletek modál nyílik meg, a letölthető
+                    // melléklet-linkekkel (külön kezelő, lásd .btn-csat-megnyit).
+                    return `<button type="button" class="badge bg-secondary border-0 btn-csat-megnyit"
+                        data-id="${row.id}" aria-label="${db} melléklet – megnyitás a részletekben"
+                        title="${db} melléklet – megnyitás a részletekben">
+                        <i class="fa-solid fa-paperclip me-1"></i>${db}</button>`;
+                }
+            },
+            {
                 data: null,
                 orderable: false,
                 searchable: false,
@@ -281,12 +299,6 @@ $(document).ready(function() {
                         }
                     }
 
-                    let btnCsatHtml = Number(data.csatolmany_db) > 0
-                        ? `<span class="badge bg-secondary" title="${data.csatolmany_db} melléklet a részletekben">
-                               <i class="fa-solid fa-paperclip me-1"></i>${data.csatolmany_db}
-                           </span>`
-                        : '';
-
                     let btnDetailsHtml = `<button class="btn btn-xs btn-outline-primary py-0 px-1 btn-show-details" data-id="${data.id}" data-text="${safeTitle}" title="Részletek megtekintése">
                         <i class="fa-solid fa-magnifying-glass"></i>
                     </button>`;
@@ -301,7 +313,6 @@ $(document).ready(function() {
 
                     return `<div class="d-flex align-items-center gap-1 justify-content-end">
                         ${btnKeszHtml}
-                        ${btnCsatHtml}
                         ${btnKommentHtml}
                         ${btnDetailsHtml}
                     </div>`;
@@ -1138,16 +1149,25 @@ $(document).ready(function() {
         });
     });
 
-    $('#esemenyekTable').on('click', '.btn-show-details', function(e) {
-        e.stopPropagation();
-        const id = Number($(this).data('id'));
-        const esemeny = (rawData || []).find(function(x) { return Number(x.id) === id; });
+    function esemenyReszletekMegnyit(id, fallbackText) {
+        const esemeny = (rawData || []).find(function(x) { return Number(x.id) === Number(id); });
         if (esemeny) {
             reszletekModal(esemeny.esemeny_tipus || 'Esemény részletei',
                            esemenyReszletekSzoveg(esemeny), null, esemeny.id);
         } else {
-            reszletekModal('Esemény részletei', $(this).data('text') || '');
+            reszletekModal('Esemény részletei', fallbackText || '');
         }
+    }
+
+    $('#esemenyekTable').on('click', '.btn-show-details', function(e) {
+        e.stopPropagation();
+        esemenyReszletekMegnyit($(this).data('id'), $(this).data('text') || '');
+    });
+
+    // A Melléklet oszlop jelölője ugyanazt a részletek modált nyitja (#191).
+    $('#esemenyekTable').on('click', '.btn-csat-megnyit', function(e) {
+        e.stopPropagation();
+        esemenyReszletekMegnyit($(this).data('id'), '');
     });
 
     // ── Saját megjegyzések (Kaneo #46) ─────────────────────────────────────

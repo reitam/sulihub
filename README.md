@@ -141,7 +141,8 @@ a saját szerveren maradnak.
  bejegyzés-dátuma nem titkolja el a frissen szinkronizált jegyet. Az első migráció a
  legutóbbi 7 nap sorait a migráció időpontjára állítja (ezek a szülőnek ténylegesen
  újak), a régebbieket a KRÉTA-dátumból tölti fel, így azok nem lesznek visszamenőleg újak.
- Az Események táblában a leírás után **közvetlenül** új **Bekerült** oszlop, a
+ Az Események táblában a leírás után **közvetlenül** új **Bekerült** oszlop, majd a
+ **Melléklet** oszlop (a házi mellékletek száma; kattintásra a részletek modál), a
  műveletgombok külön **Műveletek** oszlopban; a részletek modálban is látszik a
  bekerülés időpontja (mai esetén `MA` jelzéssel).
 
@@ -285,8 +286,9 @@ felülírásba — a többi a config-értéken marad.
   következő szinkronnál **eltűnik**; az „Elkészült” jelölés és a „bekerült” időpont marad.
 - **Házi mellékletek:** a KRÉTA-ban a házi feladathoz csatolt fájlok (fotó, PDF, DOCX)
   **letöltődnek** a data kötetre, és az esemény **részletek modáljában** név szerint,
-  ikonnal jelennek meg — kattintásra a böngészőben nyílnak meg. A táblázatban és a Ma
-  fülön a **gemkapocs-jelvény** mutatja a mellékletek számát. A letöltés a házi
+  ikonnal jelennek meg — kattintásra a böngészőben nyílnak meg. A táblázat külön
+  **Melléklet** oszlopában a **gemkapocs-jelvény** mutatja a mellékletek számát
+  (kattintásra a részletek modál nyílik), a Ma fülön is jelvény jelzi őket. A letöltés a házi
   részletéből (`sajat/HaziFeladatok/{Uid}` → `Csatolmanyok`) és a
   `sajat/Csatolmany/{Uid}` végpontból történik; hiba esetén legfeljebb 3 próbát tesz.
 
