@@ -27,7 +27,7 @@ import os
 import re
 import time
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 from typing import Any, Iterator
 from urllib.parse import parse_qs, urljoin, urlparse
 from zoneinfo import ZoneInfo
@@ -788,17 +788,85 @@ class KretaApiClient:
         data = self._eadmin_get("kreta/alkalmazottak/adminisztrator")
         return data if isinstance(data, list) else []
 
-    def send_message(self, recipient: dict, subject: str, text: str) -> Any:
-        """Új e-Üzenet küldése egy címzettnek.
+    def upload_message_attachment(self, filename: str, content: bytes,
+                                  content_type: str = "application/octet-stream",
+                                  _ujraproba: bool = False) -> dict:
+        """E-Üzenet csatolmány feltöltése az ideiglenes fájlszolgáltatásba.
+
+        `POST https://files.e-kreta.hu/ideiglenesfajlok` (multipart `fajl`,
+        bearer token). A válasz `{fajlAzonosito, utvonal}`; ezeket a küldés
+        `csatolmanyok[].fajl` objektumába kell tenni. A feltöltött temp fájl
+        nem üzenet, néhány óra után elévül.
+        """
+        self._ensure_token()
+        assert self.token is not None
+        url = "https://files.e-kreta.hu/ideiglenesfajlok"
+        headers = {
+            "Authorization": f"{self.token.token_type} {self.token.access_token}",
+            "User-Agent": MOBILE_UA,
+        }
+        files = {"fajl": (safe_fajlnev(filename), content, content_type)}
+        try:
+            response = self.session.post(url, headers=headers, files=files,
+                                         timeout=self.timeout)
+        except requests.RequestException as exc:
+            raise KretaNetworkError(
+                f"Csatolmány-feltöltés nem sikerült: {exc}") from exc
+        if response.status_code == 401 and not _ujraproba:
+            self.refresh()
+            return self.upload_message_attachment(
+                filename, content, content_type, _ujraproba=True)
+        if response.status_code != 200:
+            body = (response.text or "")[:300].replace("\n", " ")
+            raise KretaResponseError(
+                f"HTTP {response.status_code}: a csatolmány feltöltése nem sikerült ({body})")
+        try:
+            data = response.json()
+        except ValueError as exc:
+            raise KretaResponseError(
+                "A csatolmány-feltöltés válasza nem érvényes JSON.") from exc
+        if not isinstance(data, dict) or not data.get("fajlAzonosito"):
+            raise KretaResponseError(
+                "A csatolmány-feltöltés válaszában nincs fajlAzonosito.")
+        return {
+            "fajl_nev": safe_fajlnev(filename),
+            "utvonal": str(data.get("utvonal") or ""),
+            "ideiglenes_id": str(data.get("fajlAzonosito") or ""),
+            "meret": int(data.get("fajlMeretByteLength") or len(content)),
+        }
+
+    def send_message(self, recipient: dict, subject: str, text: str,
+                     attachments: list[dict] | None = None) -> Any:
+        """Új e-Üzenet küldése egy címzettnek (opcionális csatolmánnyal).
 
         A `recipient` a cache-elt címzett payloadja:
         `{azonosito, kretaAzonosito, nev, tipus}`. A KRÉTA a címzettlistát
-        `cimzettLista` néven várja; a tárgy/szöveg `targy`/`szoveg`.
+        `cimzettLista` néven várja; a tárgy/szöveg `targy`/`szoveg`. A
+        `csatolmanyok` a `upload_message_attachment` eredményeiből épül
+        (Filc-kliens payloadja: `fajl.fileHandler = FileService`).
         """
+        csatolmanyok = []
+        for item in attachments or []:
+            if not item.get("ideiglenes_id") or not item.get("utvonal"):
+                continue
+            csatolmanyok.append({
+                "fajlNev": item.get("fajl_nev") or "csatolmany",
+                "azonosito": 0,
+                "fajl": {
+                    "fileHandler": "FileService",
+                    "utvonal": str(item.get("utvonal")),
+                    "ideiglenesFajlAzonosito": str(item.get("ideiglenes_id")),
+                },
+            })
         payload = {
             "cimzettLista": [recipient],
+            "csatolmanyok": csatolmanyok,
             "targy": subject,
             "szoveg": text,
+            # A Filc kliens ezeket is küldi; a KRÉTA ezzel fogadja el a küldést.
+            "kuldesDatum": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "azonosito": 0,
+            "feladoTitulus": "",
         }
         return self._eadmin_post("kommunikacio/uzenetek", payload)
 

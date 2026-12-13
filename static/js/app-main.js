@@ -3362,8 +3362,21 @@ $(document).ready(function() {
         kategoriak: [],
         korlat: null,
         cimzett: null,
-        step: 'form'
+        step: 'form',
+        csatolmany: null,
+        csatolmanyFeltoltes: false,
+        csatolmanyToken: 0
     };
+
+    function ujUzenetCsatolmanyTorles() {
+        ujUzenet.csatolmany = null;
+        ujUzenet.csatolmanyFeltoltes = false;
+        ujUzenet.csatolmanyToken += 1;
+        const input = document.getElementById('ujUzenetCsatolmany');
+        if (input) input.value = '';
+        $('#ujUzenetCsatolmanyAllapot').text(
+            'Legfeljebb 10 MB; pdf, kép, Office, txt vagy zip.');
+    }
 
     function ujUzenetKorlatHtml() {
         const k = ujUzenet.korlat;
@@ -3528,10 +3541,12 @@ $(document).ready(function() {
                     const badge = ok ? '<span class="badge bg-success">elküldve</span>'
                         : (r.statusz === 'korlat' ? '<span class="badge bg-warning text-dark">korlát</span>'
                                                    : '<span class="badge bg-danger">hiba</span>');
+                    const csat = Number(r.csatolmany_db) > 0
+                        ? ' <i class="fa-solid fa-paperclip" title="csatolmánnyal"></i>' : '';
                     html += '<tr><td class="text-muted" style="white-space:nowrap">' +
                         escapeHtml(r.letrehozva || '') + '</td><td>' +
                         escapeHtml(r.cimzett_nev || '') + '</td><td>' +
-                        escapeHtml(r.targy || '') + '</td><td>' + badge + '</td></tr>';
+                        escapeHtml(r.targy || '') + csat + '</td><td>' + badge + '</td></tr>';
                 });
                 html += '</tbody></table></div>';
                 $('#ujUzenetAudit').html(html);
@@ -3556,6 +3571,7 @@ $(document).ready(function() {
         ujUzenet.cimzett = null;
         ujUzenet.korlat = null;
         ujUzenet.kategoriak = [];
+        ujUzenetCsatolmanyTorles();
         $('#btnUjUzenetTovabb').prop('disabled', true);
         $('#ujUzenetTargy').val('');
         $('#ujUzenetSzoveg').val('');
@@ -3576,6 +3592,7 @@ $(document).ready(function() {
     function ujUzenetDiakValtas() {
         ujUzenet.diak = $('#ujUzenetDiak').val() || '';
         ujUzenet.kategoriak = [];
+        ujUzenetCsatolmanyTorles();
         ujUzenetKategoriakRender();
         $('#ujUzenetFrissitve').text('');
         $('#ujUzenetAudit').empty();
@@ -3596,6 +3613,15 @@ $(document).ready(function() {
         }
         if (!targy) { alert('A tárgy nem lehet üres.'); return; }
         if (!szoveg) { alert('Az üzenet nem lehet üres.'); return; }
+        if (ujUzenet.csatolmanyFeltoltes) {
+            alert('A csatolmány feltöltése még folyamatban van; várd meg, amíg befejeződik.');
+            return;
+        }
+        const csatInput = document.getElementById('ujUzenetCsatolmany');
+        if (csatInput && csatInput.files.length && !ujUzenet.csatolmany) {
+            alert('A csatolmány feltöltése nem fejeződött be; töltsd fel újra vagy töröld.');
+            return;
+        }
         if (!ujUzenet.korlat || ujUzenet.korlat.elerheto === false) {
             alert('A KRÉTA üzenetkorlátja nem ellenőrizhető, ezért most nem küldhető üzenet.');
             return;
@@ -3613,12 +3639,69 @@ $(document).ready(function() {
             '<div class="mb-1"><b>Gyermek:</b> ' + escapeHtml(diak) + '</div>' +
             '<div class="mb-1"><b>Címzett:</b> ' + escapeHtml(ujUzenet.cimzett.nev) + '</div>' +
             '<div class="mb-1"><b>Tárgy:</b> ' + escapeHtml(targy) + '</div>' +
+            (ujUzenet.csatolmany
+                ? '<div class="mb-1"><b>Csatolmány:</b> ' +
+                  escapeHtml(ujUzenet.csatolmany.fajl_nev) + '</div>' : '') +
             '<div class="mb-1"><b>Üzenet:</b></div>' +
             '<div class="border rounded p-2 bg-light" style="white-space:pre-wrap">' +
             escapeHtml(szoveg) + '</div>'
         );
         ujUzenetStep('confirm');
     }
+
+    $('#ujUzenetCsatolmany').on('change', function() {
+        const file = this.files && this.files[0];
+        if (!file) { ujUzenetCsatolmanyTorles(); return; }
+        const diak = $('#ujUzenetDiak').val();
+        if (!diak) { alert('Előbb válassz gyermeket.'); this.value = ''; return; }
+        if (file.size > 10 * 1024 * 1024) {
+            alert('A csatolmány legfeljebb 10 MB lehet.');
+            this.value = '';
+            return;
+        }
+        const token = ++ujUzenet.csatolmanyToken;
+        const uploadDiak = diak;
+        const fd = new FormData();
+        fd.append('diak', diak);
+        fd.append('fajl', file);
+        ujUzenet.csatolmany = null;
+        ujUzenet.csatolmanyFeltoltes = true;
+        $('#ujUzenetCsatolmanyAllapot').html(
+            '<i class="fa-solid fa-spinner fa-spin me-1"></i>Feltöltés...');
+        $.ajax({
+            url: '/api/uzenetek/csatolmany',
+            type: 'POST',
+            data: fd,
+            processData: false,
+            contentType: false
+        }).done(function(res) {
+            if (token !== ujUzenet.csatolmanyToken
+                    || $('#ujUzenetDiak').val() !== uploadDiak) return;
+            ujUzenet.csatolmanyFeltoltes = false;
+            if (res && res.status === 'ok' && res.csatolmany) {
+                ujUzenet.csatolmany = res.csatolmany;
+                const kb = Math.max(1, Math.round((res.csatolmany.meret || file.size) / 1024));
+                $('#ujUzenetCsatolmanyAllapot').html(
+                    'Csatolmány: <b>' + escapeHtml(res.csatolmany.fajl_nev) + '</b> (' +
+                    kb + ' KB) <button type="button" class="btn btn-sm btn-link text-danger p-0 ms-1" ' +
+                    'id="btnUjUzenetCsatolmanyTorol">törlés</button>');
+            } else {
+                $('#ujUzenetCsatolmanyAllapot').text(
+                    (res && res.message) || 'A csatolmány feltöltése nem sikerült.');
+                $('#ujUzenetCsatolmany').val('');
+            }
+        }).fail(function(xhr) {
+            if (token !== ujUzenet.csatolmanyToken) return;
+            ujUzenet.csatolmanyFeltoltes = false;
+            const msg = (xhr.responseJSON && xhr.responseJSON.message)
+                || 'A csatolmány feltöltése nem sikerült.';
+            $('#ujUzenetCsatolmanyAllapot').text(msg);
+            $('#ujUzenetCsatolmany').val('');
+        });
+    });
+    $(document).on('click', '#btnUjUzenetCsatolmanyTorol', function() {
+        ujUzenetCsatolmanyTorles();
+    });
 
     $('#btnUjUzenet').on('click', function() {
         if (!$('#ujUzenetDiak option').length) {
@@ -3662,6 +3745,7 @@ $(document).ready(function() {
                 kreta_azonosito: ujUzenet.cimzett.kreta_azonosito,
                 targy: targy,
                 szoveg: szoveg,
+                csatolmany: ujUzenet.csatolmany || null,
                 megerosites: true
             })
         }).done(function(res) {

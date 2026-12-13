@@ -9,13 +9,15 @@ napi limitet mindig frissiben kérdezzük le. A küldés csak explicit
 from __future__ import annotations
 
 import os
+import re
 import sqlite3
 from datetime import date, datetime, timedelta
 
 from flask import jsonify, request
 from werkzeug.exceptions import Forbidden
 
-from kreta_api_sync import client_for
+import kreta_api
+from kreta_api import safe_fajlnev
 from kreta_db import get_db_connection
 from kreta_felhasznalok import biztos_diak, current_user, diak_szuro
 from kreta_paths import DB_FILE
@@ -28,6 +30,14 @@ from kreta_uzenet_kuldes import (
 from views_common import make_bp
 
 bp = make_bp("uzenet_kuldes")
+
+# Első verzió: egy csatolmány, max. 10 MB, a KRÉTA által kezelt dokumentumtípusok.
+CSATOLMANY_MAX = 10 * 1024 * 1024
+CSATOLMANY_KIEGESZITESEK = {
+    "pdf", "jpg", "jpeg", "png", "gif", "webp", "bmp",
+    "doc", "docx", "odt", "rtf", "xls", "xlsx", "ods",
+    "ppt", "pptx", "odp", "txt", "zip",
+}
 
 
 def _szulo_ellenorzes():
@@ -46,6 +56,19 @@ def _student_for(diak: str):
                 return student
             return None
     return None
+
+
+def _client_for(student):
+    """A küldéshez/limithez használt kliens: **soha ne indítson új belépést**.
+
+    A live app a tokenfájlból dolgozik; ha a refresh token lejárt, a teljes
+    jelszavas belépés új „bejelentkezés” e-mailt küldene. Ezért üres jelszóval
+    példányosítjuk: ha a token nem frissíthető, inkább hibát ad, minthogy
+    e-mailt generáljon. A tokenfájlt a sync (a valódi jelszóval) frissíti.
+    """
+    safe = dict(student)
+    safe["password"] = ""
+    return kreta_api.KretaApiClient(safe)
 
 
 def _stale(frissitve: str) -> bool:
@@ -160,15 +183,16 @@ def api_uzenet_cimzettek_frissites():
         return jsonify({"status": "error",
                         "message": "A gyermekhez nincs aktív KRÉTA-fiók."}), 404
     conn = get_db_connection()
+    client = _client_for(student)
     try:
         ensure_schema(conn)
-        client = client_for(student)
         darabok = _frissit_cimzettek(conn, diak, client)
         kategoriak, frissitve = recipients(conn, diak)
     except Exception as exc:  # noqa: BLE001 — hálózat/parse/bármi
         return jsonify({"status": "error",
                         "message": f"A címzettlista frissítése nem sikerült: {exc}"}), 502
     finally:
+        client.close()
         conn.close()
     return jsonify({
         "status": "ok",
@@ -191,12 +215,58 @@ def api_uzenet_korlat():
     if student is None:
         return jsonify({"status": "error",
                         "message": "A gyermekhez nincs aktív KRÉTA-fiók."}), 404
+    client = _client_for(student)
     try:
-        korlat = _korlat_valasz(client_for(student))
+        korlat = _korlat_valasz(client)
     except Exception as exc:  # noqa: BLE001
         return jsonify({"status": "error",
                         "message": f"A KRÉTA üzenetkorlátja nem kérdezhető le: {exc}"}), 502
+    finally:
+        client.close()
     return jsonify({"status": "ok", "diak": diak, "korlat": korlat})
+
+
+@bp.route("/api/uzenetek/csatolmany", methods=["POST"])
+def api_uzenet_csatolmany():
+    """Egy csatolmány feltöltése a KRÉTA ideiglenes fájlszolgáltatásába.
+
+    A böngésző multiparttal küldi (`diak` + `fajl`); a szerver a kiválasztott
+    gyerek tokenjével feltölti, és visszaadja a küldéshez szükséges
+    `{fajl_nev, utvonal, ideiglenes_id}` hármast. A temp fájl nem üzenet.
+    """
+    _szulo_ellenorzes()
+    diak = diak_szuro(request.form.get("diak"))
+    if not diak:
+        return jsonify({"status": "error", "message": "Válassz gyermeket."}), 400
+    biztos_diak(diak)
+    student = _student_for(diak)
+    if student is None:
+        return jsonify({"status": "error",
+                        "message": "A gyermekhez nincs aktív KRÉTA-fiók."}), 404
+    fajl = request.files.get("fajl")
+    if fajl is None or not fajl.filename:
+        return jsonify({"status": "error", "message": "Nincs kiválasztott fájl."}), 400
+    fajlnev = safe_fajlnev(fajl.filename)
+    kiterjesztes = fajlnev.rsplit(".", 1)[-1].lower() if "." in fajlnev else ""
+    if kiterjesztes not in CSATOLMANY_KIEGESZITESEK:
+        return jsonify({"status": "error",
+                        "message": f"Nem támogatott fájltípus: .{kiterjesztes or '?'}."}), 400
+    content = fajl.read()
+    if not content:
+        return jsonify({"status": "error", "message": "A fájl üres."}), 400
+    if len(content) > CSATOLMANY_MAX:
+        return jsonify({"status": "error",
+                        "message": "A csatolmány legfeljebb 10 MB lehet."}), 400
+    client = _client_for(student)
+    try:
+        meta = client.upload_message_attachment(
+            fajlnev, content, fajl.mimetype or "application/octet-stream")
+    except Exception as exc:  # noqa: BLE001
+        return jsonify({"status": "error",
+                        "message": f"A csatolmány feltöltése nem sikerült: {exc}"}), 502
+    finally:
+        client.close()
+    return jsonify({"status": "ok", "diak": diak, "csatolmany": meta})
 
 
 @bp.route("/api/uzenetek/kuldes", methods=["POST"])
@@ -225,6 +295,32 @@ def api_uzenet_kuldes():
     if len(szoveg) > SZOVEG_MAX:
         return jsonify({"status": "error",
                         "message": f"Az üzenet legfeljebb {SZOVEG_MAX} karakter lehet."}), 400
+
+    csatolmany = None
+    raw_csat = data.get("csatolmany")
+    if raw_csat:
+        if not isinstance(raw_csat, dict):
+            return jsonify({"status": "error",
+                            "message": "A csatolmány adatai hibásak."}), 400
+        fajl_nev = str(raw_csat.get("fajl_nev") or "").strip()
+        utvonal = str(raw_csat.get("utvonal") or "").strip()
+        temp_id = str(raw_csat.get("ideiglenes_id") or "").strip()
+        if not fajl_nev or not utvonal or not temp_id:
+            return jsonify({"status": "error",
+                            "message": "A csatolmány adatai hiányosak; töltsd fel újra."}), 400
+        if (not re.match(r"^[0-9A-Za-z._/-]{1,120}$", utvonal)
+                or ".." in utvonal):
+            return jsonify({"status": "error",
+                            "message": "A csatolmány útvonala érvénytelen."}), 400
+        if not re.match(r"^[0-9a-fA-F-]{36}$", temp_id):
+            return jsonify({"status": "error",
+                            "message": "A csatolmány azonosítója érvénytelen."}), 400
+        csatolmany = {
+            "fajl_nev": safe_fajlnev(fajl_nev)[:120],
+            "utvonal": utvonal[:120],
+            "ideiglenes_id": temp_id,
+        }
+
     student = _student_for(diak)
     if student is None:
         return jsonify({"status": "error",
@@ -241,66 +337,73 @@ def api_uzenet_kuldes():
     if cimzett is None:
         return jsonify({"status": "error",
                         "message": "A címzett nem található; frissítsd a címzettlistát."}), 400
-    if not cimzett.get("azonosito"):
-        return jsonify({"status": "error",
-                        "message": "A címzett azonosítója hiányos; frissítsd a címzettlistát."}), 400
 
-    client = client_for(student)
+    client = _client_for(student)
     try:
-        korlat = _korlat_valasz(client)
-    except Exception as exc:  # noqa: BLE001
-        return jsonify({"status": "error",
-                        "message": f"A KRÉTA üzenetkorlátja nem kérdezhető le: {exc}"}), 502
-    if korlat.get("korlatozva") and korlat.get("meg_ma", 0) <= 0:
+        try:
+            korlat = _korlat_valasz(client)
+        except Exception as exc:  # noqa: BLE001
+            return jsonify({"status": "error",
+                            "message": f"A KRÉTA üzenetkorlátja nem kérdezhető le: {exc}"}), 502
+        if korlat.get("korlatozva") and korlat.get("meg_ma", 0) <= 0:
+            conn = get_db_connection()
+            try:
+                ensure_schema(conn)
+                log_send(conn, diak, (user or {}).get("felhasznalonev") or "open",
+                         kategoria, cimzett["kreta_azonosito"], cimzett["nev"],
+                         targy, len(szoveg), "korlat",
+                         "A napi KRÉTA-üzenetkorlát elfogyott.",
+                         csatolmany_db=1 if csatolmany else 0)
+            finally:
+                conn.close()
+            return jsonify({"status": "error",
+                            "message": "A KRÉTA napi üzenetkorlátja elfogyott — ma már "
+                                       "nem küldhető több üzenet ezzel a fiókkal."}), 429
+
+        payload = {
+            # A Filc kliens új címzettnél 0-t küld; a KRÉTA a kretaAzonosito+tipus
+            # alapján azonosítja a tanárt.
+            "azonosito": 0,
+            "kretaAzonosito": cimzett["kreta_azonosito"],
+            "nev": cimzett["nev"],
+            "tipus": cimzett["tipus"],
+        }
+        try:
+            client.send_message(payload, targy, szoveg,
+                                attachments=[csatolmany] if csatolmany else None)
+        except Exception as exc:  # noqa: BLE001
+            conn = get_db_connection()
+            try:
+                ensure_schema(conn)
+                log_send(conn, diak, (user or {}).get("felhasznalonev") or "open",
+                         kategoria, cimzett["kreta_azonosito"], cimzett["nev"],
+                         targy, len(szoveg), "hiba", str(exc),
+                         csatolmany_db=1 if csatolmany else 0)
+            finally:
+                conn.close()
+            return jsonify({"status": "error",
+                            "message": f"Az üzenet küldése nem sikerült: {exc}"}), 502
+
         conn = get_db_connection()
         try:
             ensure_schema(conn)
             log_send(conn, diak, (user or {}).get("felhasznalonev") or "open",
                      kategoria, cimzett["kreta_azonosito"], cimzett["nev"],
-                     targy, len(szoveg), "korlat",
-                     "A napi KRÉTA-üzenetkorlát elfogyott.")
+                     targy, len(szoveg), "ok",
+                     csatolmany_db=1 if csatolmany else 0)
         finally:
             conn.close()
-        return jsonify({"status": "error",
-                        "message": "A KRÉTA napi üzenetkorlátja elfogyott — ma már "
-                                   "nem küldhető több üzenet ezzel a fiókkal."}), 429
-
-    payload = {
-        "azonosito": cimzett["azonosito"],
-        "kretaAzonosito": cimzett["kreta_azonosito"],
-        "nev": cimzett["nev"],
-        "tipus": cimzett["tipus"],
-    }
-    try:
-        client.send_message(payload, targy, szoveg)
-    except Exception as exc:  # noqa: BLE001
-        conn = get_db_connection()
-        try:
-            ensure_schema(conn)
-            log_send(conn, diak, (user or {}).get("felhasznalonev") or "open",
-                     kategoria, cimzett["kreta_azonosito"], cimzett["nev"],
-                     targy, len(szoveg), "hiba", str(exc))
-        finally:
-            conn.close()
-        return jsonify({"status": "error",
-                        "message": f"Az üzenet küldése nem sikerült: {exc}"}), 502
-
-    conn = get_db_connection()
-    try:
-        ensure_schema(conn)
-        log_send(conn, diak, (user or {}).get("felhasznalonev") or "open",
-                 kategoria, cimzett["kreta_azonosito"], cimzett["nev"],
-                 targy, len(szoveg), "ok")
+        return jsonify({
+            "status": "ok",
+            "message": "Az üzenet elküldve.",
+            "diak": diak,
+            "cimzett": cimzett["nev"],
+            "targy": targy,
+            "csatolmany": bool(csatolmany),
+            "korlat": korlat,
+        })
     finally:
-        conn.close()
-    return jsonify({
-        "status": "ok",
-        "message": "Az üzenet elküldve.",
-        "diak": diak,
-        "cimzett": cimzett["nev"],
-        "targy": targy,
-        "korlat": korlat,
-    })
+        client.close()
 
 
 @bp.route("/api/uzenetek/kuldott")

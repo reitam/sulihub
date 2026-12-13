@@ -5,6 +5,7 @@ napi korlát, megerősítés, audit.
 
 A valódi KRÉTA-hívást fake kliens helyettesíti; a teszt nem küld üzenetet.
 """
+import io
 import json
 import os
 import shutil
@@ -68,15 +69,26 @@ class FakeClient:
     def __init__(self, nev):
         self.nev = nev
         self.sent = []
+        self.uploaded = []
         self.meg_ma = 2
+
+    def close(self):
+        pass
 
     def fetch_message_limits(self):
         return {"isKuldhetoUzenetekSzamaKorlatozvaVan": True,
                 "kuldhetoUzenetekSzamaMegMa": self.meg_ma,
                 "isCsakEgyCimzettLehet": True}
 
-    def send_message(self, recipient, subject, text):
-        self.sent.append({"recipient": recipient, "subject": subject, "text": text})
+    def upload_message_attachment(self, filename, content, content_type="application/octet-stream"):
+        self.uploaded.append((filename, content, content_type))
+        return {"fajl_nev": filename, "utvonal": "20261214",
+                "ideiglenes_id": "cbb053e4-1939-494f-88a5-c983ff67821f",
+                "meret": len(content)}
+
+    def send_message(self, recipient, subject, text, attachments=None):
+        self.sent.append({"recipient": recipient, "subject": subject, "text": text,
+                          "attachments": attachments})
         return {}
 
     def fetch_addressable_types(self):
@@ -109,7 +121,7 @@ class FakeClient:
 
 fakes = {"Első Gyerek": FakeClient("Első Gyerek"),
          "Második Gyerek": FakeClient("Második Gyerek")}
-v.client_for = lambda student: fakes[student["diak_nev"]]
+v._client_for = lambda student: fakes[student["diak_nev"]]
 client = kreta.app.test_client()
 
 # Két gyerek eltérő címzettlistája (a valódi viselkedést utánozva).
@@ -166,8 +178,8 @@ sent = fakes["Első Gyerek"].sent
 ok(len(sent) == 1, f"egy küldés történt: {len(sent)}")
 if sent:
     rec = sent[0]["recipient"]
-    ok(rec.get("azonosito") == "idp-111" and rec.get("kretaAzonosito") == 111,
-       f"a payload a cache-elt címzett: {rec}")
+    ok(rec.get("azonosito") == 0 and rec.get("kretaAzonosito") == 111,
+       f"a payload a cache-elt címzett (új címzett = 0): {rec}")
     ok(rec.get("tipus", {}).get("kod") == "TANAR", "a payloadban a TANAR típus")
     ok(sent[0]["subject"] == "Teszt tárgy" and sent[0]["text"] == "Teszt szöveg",
        "a tárgy és a szöveg helyes")
@@ -197,6 +209,39 @@ ok(set(kategoriak) == {"TANAROK", "OSZTALYFONOKOK", "IGAZGATOSAG", "ADMINISZTRAT
 ok(len(kategoriak.get("TANAROK", {}).get("cimzettek", [])) == 1,
    "a Tanárok kategória a fake listából jött")
 ok("GONDVISELOK" not in kategoriak, "a szülő-kategória nem kerül a cache-be")
+
+print("\n7b) Csatolmány feltöltése és küldése")
+fakes["Első Gyerek"].meg_ma = 2
+r = client.post(
+    "/api/uzenetek/csatolmany",
+    data={"diak": "Első Gyerek",
+          "fajl": (io.BytesIO(b"\x89PNG\r\n\x1a\n" + b"0" * 32), "proba.png")},
+    content_type="multipart/form-data",
+)
+data = r.get_json()
+ok(r.status_code == 200 and data.get("status") == "ok",
+   f"a feltöltés 200 ({r.status_code}, {data})")
+meta = (data or {}).get("csatolmany") or {}
+ok(meta.get("fajl_nev") == "proba.png" and meta.get("ideiglenes_id"),
+   f"a feltöltés visszaadja a metaadatot: {meta}")
+ok(fakes["Első Gyerek"].uploaded
+   and fakes["Első Gyerek"].uploaded[0][0] == "proba.png",
+   "a fake kliens megkapta a fájlt")
+r = client.post("/api/uzenetek/kuldes", json={
+    "diak": "Első Gyerek", "kategoria": "TANAROK",
+    "kreta_azonosito": 111, "targy": "Csatolmányos teszt",
+    "szoveg": "Csatolmányos szöveg", "megerosites": True,
+    "csatolmany": meta,
+})
+ok(r.status_code == 200 and r.get_json().get("csatolmany") is True,
+   f"a csatolmányos küldés 200 ({r.status_code}, {r.get_json()})")
+sent = fakes["Első Gyerek"].sent[-1]
+ok(sent.get("attachments") and sent["attachments"][0].get("ideiglenes_id")
+   == meta.get("ideiglenes_id"),
+   f"a küldés payloadjában a csatolmány: {sent.get('attachments')}")
+audit = db("SELECT * FROM uzenet_kuldes WHERE targy='Csatolmányos teszt'")
+ok(len(audit) == 1 and audit[0]["csatolmany_db"] == 1,
+   "az audit jelzi a csatolmányt")
 
 print("\n8) Gyerek-szerep nem küldhet")
 eredeti = v.current_user

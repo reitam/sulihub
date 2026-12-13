@@ -75,6 +75,7 @@ for diak, kreta_id, nev in (("Első Gyerek", 111, "Tanár A"),
     )
 conn.commit()
 conn.close()
+(work / "proba.png").write_bytes(b"\x89PNG\r\n\x1a\n" + b"0" * 32)
 
 port = free_port()
 env = os.environ.copy()
@@ -106,6 +107,20 @@ try:
         sys.exit(1)
 
     elkuldott = []
+    feltoltott = []
+
+    def csatolmany_route(route):
+        feltoltott.append(route.request.post_data)
+        route.fulfill(
+            status=200, content_type="application/json",
+            body=json.dumps({"status": "ok", "diak": "Első Gyerek",
+                             "csatolmany": {
+                                 "fajl_nev": "proba.png",
+                                 "utvonal": "20261214",
+                                 "ideiglenes_id": "cbb053e4-1939-494f-88a5-c983ff67821f",
+                                 "meret": 68}},
+                            ensure_ascii=False),
+        )
 
     def korlat_route(route):
         query = urllib.parse.parse_qs(urllib.parse.urlparse(route.request.url).query)
@@ -132,6 +147,7 @@ try:
         page = browser.new_page(viewport={"width": 1300, "height": 950})
         page.route("**/api/uzenetek/korlat*", korlat_route)
         page.route("**/api/uzenetek/kuldes", kuldes_route)
+        page.route("**/api/uzenetek/csatolmany", csatolmany_route)
         page.on("dialog", lambda d: d.accept())
         page.goto(base + "/", wait_until="networkidle")
 
@@ -180,11 +196,17 @@ try:
         page.select_option("#ujUzenetCimzett", "111")
         page.fill("#ujUzenetTargy", "Böngészős teszt tárgy")
         page.fill("#ujUzenetSzoveg", "Böngészős teszt szöveg")
+        page.set_input_files("#ujUzenetCsatolmany", str(work / "proba.png"))
+        page.wait_for_function(
+            "() => document.querySelector('#ujUzenetCsatolmanyAllapot').innerText.indexOf('proba.png') >= 0",
+            timeout=10000)
+        ok(len(feltoltott) == 1, f"a csatolmány feltöltése megtörtént: {len(feltoltott)}")
         page.click("#btnUjUzenetTovabb")
         page.wait_for_selector("#ujUzenetConfirmStep:not(.d-none)", timeout=10000)
         confirm = page.inner_text("#ujUzenetConfirmText")
-        ok("Tanár A" in confirm and "Böngészős teszt tárgy" in confirm,
-           f"a megerősítő ablak a címzettet és a tárgyat mutatja: {confirm[:120]!r}")
+        ok("Tanár A" in confirm and "Böngészős teszt tárgy" in confirm
+           and "proba.png" in confirm,
+           f"a megerősítő ablak a címzettet, a tárgyat és a csatolmányt mutatja: {confirm[:160]!r}")
         page.click("#btnUjUzenetKuldes")
         page.wait_for_selector("#ujUzenetModal.show", state="hidden", timeout=10000)
         ok(len(elkuldott) == 1, f"egy küldés ment el: {len(elkuldott)}")
@@ -196,6 +218,11 @@ try:
                and body.get("szoveg") == "Böngészős teszt szöveg",
                "a payload tárgya és szövege helyes")
             ok(body.get("megerosites") is True, "a payload megerősítést tartalmaz")
+            csat = body.get("csatolmany") or {}
+            ok(csat.get("fajl_nev") == "proba.png"
+               and csat.get("utvonal") == "20261214"
+               and csat.get("ideiglenes_id") == "cbb053e4-1939-494f-88a5-c983ff67821f",
+               f"a payload tartalmazza a csatolmány metaadatát: {csat}")
 
         browser.close()
 finally:

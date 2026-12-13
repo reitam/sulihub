@@ -73,11 +73,17 @@ def ensure_schema(conn) -> None:
             cimzett_nev TEXT,
             targy TEXT,
             szoveg_hossz INTEGER,
+            csatolmany_db INTEGER DEFAULT 0,
             statusz TEXT,
             hiba TEXT,
             letrehozva TEXT
         )
     """)
+    # A v14-en már létrehozott tábláknál idempotens oszlop-hozzáadás.
+    cur.execute("PRAGMA table_info(uzenet_kuldes)")
+    oszlopok = [row[1] for row in cur.fetchall()]
+    if "csatolmany_db" not in oszlopok:
+        cur.execute("ALTER TABLE uzenet_kuldes ADD COLUMN csatolmany_db INTEGER DEFAULT 0")
     cur.execute("CREATE INDEX IF NOT EXISTS idx_uzenet_kuldes_diak"
                 " ON uzenet_kuldes(diak_nev, letrehozva)")
     conn.commit()
@@ -184,15 +190,17 @@ def find_recipient(conn, diak_nev: str, kategoria: str, kreta_azonosito):
 
 
 def log_send(conn, diak_nev, felhasznalo, kategoria, kreta_azonosito,
-             cimzett_nev, targy, szoveg_hossz, statusz, hiba="") -> int:
+             cimzett_nev, targy, szoveg_hossz, statusz, hiba="",
+             csatolmany_db=0) -> int:
     cur = conn.cursor()
     cur.execute(
         "INSERT INTO uzenet_kuldes"
         " (diak_nev, felhasznalo, kategoria, kreta_azonosito, cimzett_nev,"
-        "  targy, szoveg_hossz, statusz, hiba, letrehozva)"
-        " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        "  targy, szoveg_hossz, csatolmany_db, statusz, hiba, letrehozva)"
+        " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         (diak_nev, felhasznalo, kategoria, kreta_azonosito, cimzett_nev,
-         targy, int(szoveg_hossz or 0), statusz, str(hiba or "")[:500],
+         targy, int(szoveg_hossz or 0), int(csatolmany_db or 0),
+         statusz, str(hiba or "")[:500],
          datetime.now().strftime("%Y-%m-%d %H:%M:%S")),
     )
     conn.commit()
@@ -201,7 +209,8 @@ def log_send(conn, diak_nev, felhasznalo, kategoria, kreta_azonosito,
 
 def sent_messages(conn, diak_nev: str, limit: int = 20):
     rows = conn.execute(
-        "SELECT id, diak_nev, cimzett_nev, targy, statusz, hiba, letrehozva"
+        "SELECT id, diak_nev, cimzett_nev, targy, csatolmany_db, statusz,"
+        " hiba, letrehozva"
         " FROM uzenet_kuldes"
         " WHERE (? = '' OR diak_nev = ?) ORDER BY id DESC LIMIT ?",
         (diak_nev, diak_nev, int(limit))).fetchall()

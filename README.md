@@ -186,11 +186,15 @@ a saját szerveren maradnak.
 - A KRÉTA **iskola-szintű korlátját** a felület a kiválasztott gyereknél kiírja
   (pl. „ma még 2 üzenet”, „egy üzenetben egy címzett”, vagy „nincs napi korlát”);
   a küldés előtt a szerver is frissiben ellenőrzi. A korlát iskolánként/fiókonként
-  eltérő lehet; a SuliHub nem kerüli meg.
-- Küldés előtt **megerősítő ablak** mutatja a gyereket, a címzettet, a tárgyat és a
-  szöveget; a küldésről helyi **audit** készül (címzett, tárgy, idő, státusz; a
-  szöveget nem tárolja). Első körben **nincs tömeges küldés, körlevél, válasz és
-  csatolmány** — egy üzenet, egy címzett, manuálisan.
+  eltérő lehet; a SuliHub nem kerüli meg. A küldés/limit/címzettlista a **tárolt
+  KRÉTA-tokenből** dolgozik; ha az nem frissíthető, hibát ad, és **nem indít új
+  jelszavas belépést** (nem generál KRÉTA-bejelentkezés e-mailt).
+- Küldés előtt **megerősítő ablak** mutatja a gyereket, a címzettet, a tárgyat, a
+  szöveget és a csatolmányt; a küldésről helyi **audit** készül (címzett, tárgy, idő,
+  státusz; a szöveget nem tárolja). Első körben **egy csatolmány** (max. 10 MB; pdf,
+  kép, Office, txt, zip) küldhető; **nincs tömeges küldés, körlevél és válasz** —
+  egy üzenet, egy címzett, manuálisan. A csatolmány a KRÉTA ideiglenes
+  fájlszolgáltatásába töltődik, a küldés a temp fájl azonosítójával megy.
 
 ### 🔐 Fiókok (opcionális)
 
