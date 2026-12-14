@@ -3638,6 +3638,10 @@ $(document).ready(function() {
         $('#ujUzenetModalTitle').html(confirm
             ? '<i class="fa-solid fa-circle-check me-2"></i>Küldés megerősítése'
             : '<i class="fa-solid fa-pen-to-square me-2"></i>Új üzenet');
+        if (confirm) {
+            const body = document.querySelector('#ujUzenetModal .modal-body');
+            if (body) body.scrollTop = 0;
+        }
     }
 
     function ujUzenetFormReset() {
@@ -3715,17 +3719,18 @@ $(document).ready(function() {
         }
         const cimzettHtml = ujUzenet.cimzettek.map(function(c) {
             return escapeHtml(c.nev);
-        }).join('<br>');
+        }).join(', ');
         $('#ujUzenetConfirmText').html(
             '<div class="mb-1"><b>Gyermek:</b> ' + escapeHtml(diak) + '</div>' +
             '<div class="mb-1"><b>Címzett' + (ujUzenet.cimzettek.length > 1 ? 'ek' : '')
-                + ':</b><br>' + cimzettHtml + '</div>' +
+                + ':</b> ' + cimzettHtml + '</div>' +
             '<div class="mb-1"><b>Tárgy:</b> ' + escapeHtml(targy) + '</div>' +
             (ujUzenet.csatolmany
                 ? '<div class="mb-1"><b>Csatolmány:</b> ' +
                   escapeHtml(ujUzenet.csatolmany.fajl_nev) + '</div>' : '') +
             '<div class="mb-1"><b>Üzenet:</b></div>' +
-            '<div class="border rounded p-2 bg-light" style="white-space:pre-wrap">' +
+            '<div class="border rounded p-2 bg-light" '
+                + 'style="white-space:pre-wrap; max-height:220px; overflow-y:auto">' +
             escapeHtml(szoveg) + '</div>'
         );
         ujUzenetStep('confirm');

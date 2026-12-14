@@ -249,8 +249,8 @@ try:
         page.wait_for_selector("#ujUzenetConfirmStep:not(.d-none)", timeout=10000)
         confirm = page.inner_text("#ujUzenetConfirmText")
         ok("Tanár A" in confirm and "Böngészős teszt tárgy" in confirm
-           and "proba.png" in confirm,
-           f"a megerősítő ablak a címzettet, a tárgyat és a csatolmányt mutatja: {confirm[:160]!r}")
+           and "Böngészős teszt szöveg" in confirm and "proba.png" in confirm,
+           f"a megerősítő ablak a címzettet, a tárgyat, az üzenetet és a csatolmányt mutatja: {confirm[:200]!r}")
         page.click("#btnUjUzenetKuldes")
         page.wait_for_selector("#ujUzenetModal.show", state="hidden", timeout=10000)
         ok(len(elkuldott) == 1, f"egy küldés ment el: {len(elkuldott)}")
