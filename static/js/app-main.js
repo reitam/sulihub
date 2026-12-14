@@ -3558,11 +3558,10 @@ $(document).ready(function() {
 
     function ujUzenetGombokFrissit() {
         const ok = ujUzenetLimitOk();
-        const egy = !!(ujUzenet.korlat && ujUzenet.korlat.egy_cimzett);
         $('#btnUjUzenetTovabb').prop(
             'disabled', !(ok && ujUzenet.cimzettek.length > 0));
-        $('#btnUjUzenetCimzettHozzaad').prop(
-            'disabled', !ok || (egy && ujUzenet.cimzettek.length >= 1));
+        // Egy címzettnél is aktív marad: az új kijelölés lecseréli a korábbit.
+        $('#btnUjUzenetCimzettHozzaad').prop('disabled', !ok);
     }
 
     function ujUzenetKivalasztottRender() {
@@ -3595,18 +3594,20 @@ $(document).ready(function() {
             return c.kreta_azonosito === id && c.kategoria === kategoria;
         });
         if (mar) return;
-        if (ujUzenet.korlat && ujUzenet.korlat.egy_cimzett
-                && ujUzenet.cimzettek.length >= 1) {
-            alert('Ennél a gyermeknél egy üzenetben csak egy címzett lehet. '
-                + 'Előbb távolítsd el a kiválasztott címzettet.');
-            return;
-        }
         const nev = $('#ujUzenetCimzett option:selected').text();
-        ujUzenet.cimzettek.push({
+        const uj = {
             kreta_azonosito: id,
             kategoria: kategoria,
             nev: nev
-        });
+        };
+        if (ujUzenet.korlat && ujUzenet.korlat.egy_cimzett
+                && ujUzenet.cimzettek.length >= 1) {
+            // Egy címzettnél az új kijelölés lecseréli a korábbit (nincs néma
+            // elutasítás: a megerősítés mindig a látható chipet küldi).
+            ujUzenet.cimzettek = [uj];
+        } else {
+            ujUzenet.cimzettek.push(uj);
+        }
         ujUzenetKivalasztottRender();
     }
 

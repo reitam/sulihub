@@ -65,6 +65,7 @@ TANAR = {"azonosito": 9, "kod": "TANAR", "rovidNev": "Tanár",
 most = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 conn = sqlite3.connect(db)
 for diak, kreta_id, nev in (("Első Gyerek", 111, "Tanár A"),
+                            ("Első Gyerek", 112, "Tanár C"),
                             ("Második Gyerek", 222, "Tanár B")):
     conn.execute(
         "INSERT INTO uzenet_cimzettek (diak_nev, kategoria, kreta_azonosito,"
@@ -238,6 +239,23 @@ try:
             timeout=5000)
         ok(not page.is_disabled("#btnUjUzenetTovabb"),
            "a Hozzáadás után a Tovább engedélyezve")
+        page.select_option("#ujUzenetCimzett", "112")
+        page.click("#btnUjUzenetCimzettHozzaad")
+        page.wait_for_function(
+            "() => document.querySelector('#ujUzenetKivalasztott').innerText.indexOf('Tanár C') >= 0",
+            timeout=5000)
+        chipek = page.eval_on_selector_all(
+            "#ujUzenetKivalasztott .badge", "els => els.map(e => e.textContent)")
+        ok(len(chipek) == 1 and any("Tanár C" in x for x in chipek)
+           and not any("Tanár A" in x for x in chipek),
+           f"egy címzettnél az új hozzáadás lecseréli a régit: {chipek}")
+        ok(not page.is_disabled("#btnUjUzenetCimzettHozzaad"),
+           "egy chip után is aktív a Hozzáadás (csere)")
+        page.select_option("#ujUzenetCimzett", "111")
+        page.click("#btnUjUzenetCimzettHozzaad")
+        page.wait_for_function(
+            "() => document.querySelector('#ujUzenetKivalasztott').innerText.indexOf('Tanár A') >= 0",
+            timeout=5000)
         page.fill("#ujUzenetTargy", "Böngészős teszt tárgy")
         page.fill("#ujUzenetSzoveg", "Böngészős teszt szöveg")
         page.set_input_files("#ujUzenetCsatolmany", str(work / "proba.png"))
