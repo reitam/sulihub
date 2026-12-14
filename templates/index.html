@@ -1173,6 +1173,12 @@
         [data-bs-theme="dark"] .balance-card-positive { filter: saturate(.85) brightness(.9); }
         [data-bs-theme="dark"] .cell-truncate { color: var(--bs-body-color); }
 
+        /* ── Új üzenet (#192): széles írásfelület a modal-xl töréspont alatt is ── */
+        #ujUzenetModal .modal-dialog { max-width: min(1100px, 96vw); }
+        @media (max-width: 575.98px) {
+            #ujUzenetModal .modal-dialog { max-width: none; }
+        }
+
         /* ── Nyomtatásbarát heti órarend (Kaneo #86) ── */
         #printOrarend { display: none; }
         @media print {
@@ -2465,7 +2471,7 @@
 
 <!-- MODAL ÚJ ÜZENET ÍRÁSÁHOZ (KRÉTA e-Üzenet, #192) -->
 <div class="modal fade" id="ujUzenetModal" tabindex="-1" aria-hidden="true">
-  <div class="modal-dialog modal-lg modal-dialog-centered modal-fullscreen-sm-down">
+  <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable modal-fullscreen-sm-down">
     <div class="modal-content">
       <div class="modal-header bg-primary text-white p-2 px-3">
         <h6 class="modal-title m-0" id="ujUzenetModalTitle">
@@ -2493,21 +2499,27 @@
             <i class="fa-solid fa-circle-info me-1"></i>A KRÉTA-korlát betöltése...
           </div>
           <div class="row g-2">
-            <div class="col-md-7">
+            <div class="col-md-4">
               <label class="form-label small fw-bold">Címzett</label>
               <input type="text" id="ujUzenetKeres" class="form-control form-control-sm mb-1"
                      placeholder="Keresés a címzettek között..." autocomplete="off">
-              <select id="ujUzenetCimzett" class="form-select form-select-sm" size="7"></select>
-              <div class="form-text">
+              <select id="ujUzenetCimzett" class="form-select form-select-sm" size="5"></select>
+              <div class="form-text mb-1">
                 Egy üzenetben egy címzett; a lista a kiválasztott gyermek saját KRÉTA-fiókjából jön.
               </div>
+              <div class="d-flex flex-wrap align-items-center gap-2">
+                <button type="button" class="btn btn-sm btn-outline-secondary" id="btnUjUzenetFrissit">
+                  <i class="fa-solid fa-rotate me-1"></i>Címzettek frissítése
+                </button>
+                <small class="text-muted" id="ujUzenetFrissitve"></small>
+              </div>
             </div>
-            <div class="col-md-5">
+            <div class="col-md-8 d-flex flex-column">
               <label class="form-label small fw-bold">Tárgy</label>
               <input type="text" id="ujUzenetTargy" class="form-control form-control-sm" maxlength="120"
                      placeholder="Az üzenet tárgya">
               <label class="form-label small fw-bold mt-2">Üzenet</label>
-              <textarea id="ujUzenetSzoveg" class="form-control form-control-sm" rows="6" maxlength="5000"
+              <textarea id="ujUzenetSzoveg" class="form-control form-control-sm flex-grow-1" rows="12" maxlength="5000"
                         placeholder="Az üzenet szövege..."></textarea>
               <label class="form-label small fw-bold mt-2">Csatolmány (opcionális)</label>
               <input type="file" id="ujUzenetCsatolmany" class="form-control form-control-sm"
@@ -2516,12 +2528,6 @@
                 Legfeljebb 10 MB; pdf, kép, Office, txt vagy zip.
               </div>
             </div>
-          </div>
-          <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-2">
-            <button type="button" class="btn btn-sm btn-outline-secondary" id="btnUjUzenetFrissit">
-              <i class="fa-solid fa-rotate me-1"></i>Címzettek frissítése
-            </button>
-            <small class="text-muted" id="ujUzenetFrissitve"></small>
           </div>
           <div id="ujUzenetAudit" class="mt-3 small"></div>
         </div>
