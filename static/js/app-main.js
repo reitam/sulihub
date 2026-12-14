@@ -3610,6 +3610,22 @@ $(document).ready(function() {
         ujUzenetKivalasztottRender();
     }
 
+    function ujUzenetVanTartalom() {
+        return ujUzenet.cimzettek.length > 0
+            || ($('#ujUzenetTargy').val() || '').trim() !== ''
+            || ($('#ujUzenetSzoveg').val() || '').trim() !== ''
+            || !!ujUzenet.csatolmany;
+    }
+
+    function ujUzenetBezar() {
+        if (ujUzenetVanTartalom() && !window.confirm(
+                'Biztosan bezárod? A megírt üzenet és a kiválasztott címzettek elvesznek.')) {
+            return;
+        }
+        bootstrap.Modal.getOrCreateInstance(
+            document.getElementById('ujUzenetModal')).hide();
+    }
+
     function ujUzenetStep(step) {
         ujUzenet.step = step;
         const confirm = step === 'confirm';
@@ -3804,6 +3820,7 @@ $(document).ready(function() {
         }
     });
     $('#btnUjUzenetFrissit').on('click', ujUzenetFrissit);
+    $('#btnUjUzenetMegse, #btnUjUzenetBezar').on('click', ujUzenetBezar);
     $('#btnUjUzenetVissza').on('click', function() { ujUzenetStep('form'); });
     $('#btnUjUzenetTovabb').on('click', ujUzenetTovabb);
     $('#btnUjUzenetKuldes').on('click', function() {

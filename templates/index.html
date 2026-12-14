@@ -2470,14 +2470,15 @@
 </div>
 
 <!-- MODAL ÚJ ÜZENET ÍRÁSÁHOZ (KRÉTA e-Üzenet, #192) -->
-<div class="modal fade" id="ujUzenetModal" tabindex="-1" aria-hidden="true">
+<div class="modal fade" id="ujUzenetModal" tabindex="-1" aria-hidden="true"
+     data-bs-backdrop="static" data-bs-keyboard="false">
   <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable modal-fullscreen-sm-down">
     <div class="modal-content">
       <div class="modal-header bg-primary text-white p-2 px-3">
         <h6 class="modal-title m-0" id="ujUzenetModalTitle">
           <i class="fa-solid fa-pen-to-square me-2"></i>Új üzenet
         </h6>
-        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+        <button type="button" class="btn-close btn-close-white" id="btnUjUzenetBezar" aria-label="Close"></button>
       </div>
       <div class="modal-body">
         <div id="ujUzenetFormStep">
@@ -2552,7 +2553,7 @@
         </div>
       </div>
       <div class="modal-footer p-2">
-        <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal" id="btnUjUzenetMegse">Mégse</button>
+        <button type="button" class="btn btn-sm btn-secondary" id="btnUjUzenetMegse">Mégse</button>
         <button type="button" class="btn btn-sm btn-outline-secondary d-none" id="btnUjUzenetVissza">Vissza</button>
         <button type="button" class="btn btn-sm btn-primary" id="btnUjUzenetTovabb">Tovább a megerősítéshez</button>
         <button type="button" class="btn btn-sm btn-danger d-none" id="btnUjUzenetKuldes">Biztosan elküldöm</button>

@@ -148,7 +148,15 @@ try:
         page.route("**/api/uzenetek/korlat*", korlat_route)
         page.route("**/api/uzenetek/kuldes", kuldes_route)
         page.route("**/api/uzenetek/csatolmany", csatolmany_route)
-        page.on("dialog", lambda d: d.accept())
+        dialog_elfogad = [True]
+
+        def kezel_dialog(d):
+            if dialog_elfogad[0]:
+                d.accept()
+            else:
+                d.dismiss()
+
+        page.on("dialog", kezel_dialog)
         page.goto(base + "/", wait_until="networkidle")
 
         # A profilválasztó (két aktív diák) megnyílik; a szülői nézettel lépünk tovább.
@@ -166,6 +174,34 @@ try:
                                state="attached", timeout=10000)
         page.wait_for_function("() => document.querySelector('#ujUzenetKorlat').innerText.indexOf('2') >= 0", timeout=10000)
         ok(True, "a modal és a címzettlista betölt")
+
+        print("\n1b) A modal mellé kattintás / Esc nem zárja be")
+        page.mouse.click(10, 10)
+        page.wait_for_timeout(400)
+        ok(page.is_visible("#ujUzenetModal.show"),
+           "háttérre kattintás után nyitva marad")
+        page.keyboard.press("Escape")
+        page.wait_for_timeout(400)
+        ok(page.is_visible("#ujUzenetModal.show"),
+           "Esc után is nyitva marad")
+
+        print("\n1c) Mégse csak megerősítéssel zár, ha van tartalom")
+        page.fill("#ujUzenetTargy", "Ideiglenes tárgy")
+        dialog_elfogad[0] = False
+        page.click("#btnUjUzenetMegse")
+        page.wait_for_timeout(400)
+        ok(page.is_visible("#ujUzenetModal.show"),
+           "a megerősítés elutasítása után nyitva marad")
+        dialog_elfogad[0] = True
+        page.click("#btnUjUzenetMegse")
+        page.wait_for_selector("#ujUzenetModal.show", state="hidden", timeout=5000)
+        ok(True, "megerősítés után bezár")
+        page.wait_for_timeout(400)
+        page.click("#btnUjUzenet")
+        page.wait_for_selector("#ujUzenetModal.show", timeout=10000)
+        page.wait_for_selector("#ujUzenetKategoria option[value='TANAROK']",
+                               state="attached", timeout=10000)
+        page.wait_for_function("() => document.querySelector('#ujUzenetKorlat').innerText.indexOf('2') >= 0", timeout=10000)
 
         print("\n2) Az első gyerek saját címezettjei és limitje")
         diak1 = page.input_value("#ujUzenetDiak")
