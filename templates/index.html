@@ -1958,6 +1958,12 @@
         <div class="tab-pane fade" id="uzenetek-pane" role="tabpanel">
             <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
                 <div class="d-flex flex-wrap align-items-center gap-2">
+                    {% if not felhasznalo or felhasznalo.szerep != 'gyerek' %}
+                    <button type="button" class="btn btn-sm btn-primary" id="btnUjUzenet"
+                            title="Új KRÉTA e-Üzenet írása (csak szülői fiókkal)">
+                        <i class="fa-solid fa-pen-to-square me-1"></i>Új üzenet
+                    </button>
+                    {% endif %}
                     <div class="d-flex align-items-center gap-2">
                         <span class="fw-bold text-secondary small"><i class="fa-solid fa-user-graduate me-1 text-primary"></i>Gyermek:</span>
                         <select id="uzenetFilterDiak" class="form-select form-select-sm fw-bold border-primary" style="width: 200px; max-width: 100%;"
@@ -1987,12 +1993,6 @@
                             <i class="fa-solid fa-envelope me-1"></i>Mind olvasatlan
                         </button>
                     </div>
-                    {% if not felhasznalo or felhasznalo.szerep != 'gyerek' %}
-                    <button type="button" class="btn btn-sm btn-primary" id="btnUjUzenet"
-                            title="Új KRÉTA e-Üzenet írása (csak szülői fiókkal)">
-                        <i class="fa-solid fa-pen-to-square me-1"></i>Új üzenet
-                    </button>
-                    {% endif %}
                 </div>
                 <small class="text-muted"><i class="fa-solid fa-magnifying-glass me-1"></i>A kereső a tárgyban, a feladóban és az üzenet szövegében is keres.</small>
             </div>
