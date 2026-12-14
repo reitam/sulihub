@@ -28,6 +28,7 @@ from kreta_api import (
     normalize_lesson,
     normalize_message,
     normalize_note,
+    normalize_sent_message,
     normalize_omission,
     normalize_test,
     pick_lesson,
@@ -228,6 +229,37 @@ def fetch_messages(client) -> list[dict]:
     jönnek; a fájl tartalmát a `fetch_attachment` hozza.
     """
     return [normalize_message(item) for item in client.fetch_messages()]
+
+
+def fetch_mailbox(client):
+    """Egy API-hívásból a beérkezett és elküldött üzenetek (normalizálva).
+
+    A KRÉTA postaláda-végpont mindkét mappát egy listában adja; így a sync
+    nem hívja kétszer ugyanazt a végpontot. A törölt beérkezetteket kihagyjuk,
+    az elküldötteket a `torolt` jelzővel együtt adjuk vissza.
+    """
+    if not hasattr(client, "fetch_mailbox_elements"):
+        # Régi/fake kliensek (tesztek): a meglévő külön lekérdezéseket használjuk.
+        bejovo = [normalize_message(item) for item in client.fetch_messages()]
+        kuldott = []
+        if hasattr(client, "fetch_sent_messages"):
+            kuldott = [normalize_sent_message(item)
+                       for item in client.fetch_sent_messages()]
+        return bejovo, kuldott
+    elements = client.fetch_mailbox_elements()
+    bejovo = [normalize_message(item) for item in elements
+              if not item.get("isToroltElem")
+              and (str((item.get("tipus") or {}).get("kod") or "").upper()
+                   in ("", "BEERKEZETT"))]
+    kuldott = [normalize_sent_message(item) for item in elements
+               if str((item.get("tipus") or {}).get("kod") or "").upper()
+               == "ELKULDOTT"]
+    return bejovo, kuldott
+
+
+def fetch_sent_messages(client) -> list[dict]:
+    """Elküldött üzenetek normalizált sorai (a töröltekkel együtt)."""
+    return [normalize_sent_message(item) for item in client.fetch_sent_messages()]
 
 
 def fetch_message_body(client, mailbox_id) -> str:

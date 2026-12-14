@@ -1491,7 +1491,7 @@
         </li>
         <li class="nav-item" role="presentation">
             <button class="nav-link" id="uzenetek-tab" data-bs-toggle="tab" data-bs-target="#uzenetek-pane" type="button" role="tab">
-                <i class="fa-solid fa-envelope me-2"></i><span class="d-none d-sm-inline">Beérkezett </span>Üzenetek<span id="uzenetekOlvasatlanBadge" class="badge bg-primary rounded-pill ms-1 d-none">0</span>
+                <i class="fa-solid fa-envelope me-2"></i>Üzenetek<span id="uzenetekOlvasatlanBadge" class="badge bg-primary rounded-pill ms-1 d-none">0</span>
             </button>
         </li>
         {% if global_enable_rewards %}
@@ -1954,7 +1954,7 @@
             </div>
         </div>
 
-        <!-- 4. FÜL: BEÉRKEZETT ÜZENETEK -->
+        <!-- 4. FÜL: ÜZENETEK (beérkezett / elküldött, #192/#197) -->
         <div class="tab-pane fade" id="uzenetek-pane" role="tabpanel">
             <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
                 <div class="d-flex flex-wrap align-items-center gap-2">
@@ -1974,6 +1974,30 @@
                             {% endfor %}
                         </select>
                     </div>
+                </div>
+                <small class="text-muted"><i class="fa-solid fa-magnifying-glass me-1"></i>A kereső a tárgyban, a feladóban és az üzenet szövegében is keres.</small>
+            </div>
+
+            <ul class="nav nav-tabs mb-2" id="uzenetSubTabs" role="tablist">
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link active" id="uzenetBeerkezettTab" data-bs-toggle="tab"
+                            data-bs-target="#uzenetBeerkezettPane" type="button" role="tab">
+                        <i class="fa-solid fa-inbox me-1"></i>Beérkezett
+                    </button>
+                </li>
+                {% if not felhasznalo or felhasznalo.szerep != 'gyerek' %}
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link" id="uzenetElkuldottTab" data-bs-toggle="tab"
+                            data-bs-target="#uzenetElkuldottPane" type="button" role="tab">
+                        <i class="fa-solid fa-paper-plane me-1"></i>Elküldött
+                    </button>
+                </li>
+                {% endif %}
+            </ul>
+
+            <div class="tab-content" id="uzenetSubTabContent">
+            <div class="tab-pane fade show active" id="uzenetBeerkezettPane" role="tabpanel">
+                <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
                     <div class="btn-group btn-group-sm" role="group" aria-label="Olvasottság szűrő" id="uzenetOlvasottFilter">
                         <button type="button" class="btn btn-outline-primary active" data-filter="all">Mind</button>
                         <button type="button" class="btn btn-outline-primary" data-filter="unread">
@@ -1994,38 +2018,71 @@
                         </button>
                     </div>
                 </div>
-                <small class="text-muted"><i class="fa-solid fa-magnifying-glass me-1"></i>A kereső a tárgyban, a feladóban és az üzenet szövegében is keres.</small>
+                <div id="uzenetBulkBar" class="alert alert-light border d-none d-flex flex-wrap align-items-center gap-2 py-1 px-2 mb-2">
+                    <span class="small"><b id="uzenetKijeloltDb">0</b> üzenet kijelölve</span>
+                    <button type="button" class="btn btn-sm btn-success py-0 px-2" id="btnUzenetKijeloltOlvasott">
+                        <i class="fa-solid fa-envelope-open me-1"></i>Olvasott
+                    </button>
+                    <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" id="btnUzenetKijeloltOlvasatlan">
+                        <i class="fa-solid fa-envelope me-1"></i>Olvasatlan
+                    </button>
+                    <button type="button" class="btn btn-sm btn-link py-0 px-1 text-decoration-none" id="btnUzenetKijelolesTorles">
+                        Kijelölés törlése
+                    </button>
+                </div>
+                <div class="table-container overflow-auto">
+                    <table id="uzenetekTable" class="table table-striped table-hover w-100">
+                        <thead>
+                            <tr>
+                                <th style="width: 34px;" class="text-center">
+                                    <input type="checkbox" class="form-check-input m-0" id="uzenetSelectAll"
+                                           title="Az összes (szűrt) üzenet kijelölése">
+                                </th>
+                                <th style="width: 130px;">Diák</th>
+                                <th style="width: 180px;">Feladó</th>
+                                <th>Tárgy</th>
+                                <th style="width: 140px;">Időpont</th>
+                                <th style="width: 150px;">Csatolmány</th>
+                                <th style="width: 90px;">Művelet</th>
+                            </tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
             </div>
-            <div id="uzenetBulkBar" class="alert alert-light border d-none d-flex flex-wrap align-items-center gap-2 py-1 px-2 mb-2">
-                <span class="small"><b id="uzenetKijeloltDb">0</b> üzenet kijelölve</span>
-                <button type="button" class="btn btn-sm btn-success py-0 px-2" id="btnUzenetKijeloltOlvasott">
-                    <i class="fa-solid fa-envelope-open me-1"></i>Olvasott
-                </button>
-                <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" id="btnUzenetKijeloltOlvasatlan">
-                    <i class="fa-solid fa-envelope me-1"></i>Olvasatlan
-                </button>
-                <button type="button" class="btn btn-sm btn-link py-0 px-1 text-decoration-none" id="btnUzenetKijelolesTorles">
-                    Kijelölés törlése
-                </button>
+
+            {% if not felhasznalo or felhasznalo.szerep != 'gyerek' %}
+            <div class="tab-pane fade" id="uzenetElkuldottPane" role="tabpanel">
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+                    <div class="form-check form-switch m-0">
+                        <input class="form-check-input" type="checkbox" id="uzenetKuldottTorolt">
+                        <label class="form-check-label small" for="uzenetKuldottTorolt">
+                            Töröltek mutatása
+                        </label>
+                    </div>
+                    <small class="text-muted">
+                        A KRÉTA Elküldött mappájából szinkronizálva; a válaszokat a tárgy mellett jelöljük.
+                    </small>
+                </div>
+                <div class="table-container overflow-auto">
+                    <table id="uzenetekKuldottTable" class="table table-striped table-hover w-100">
+                        <thead>
+                            <tr>
+                                <th style="width: 140px;">Dátum</th>
+                                <th style="width: 220px;">Címzett</th>
+                                <th>Tárgy</th>
+                                <th style="width: 150px;">Csatolmány</th>
+                                <th style="width: 110px;">Művelet</th>
+                            </tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+                <div id="uzenetKuldottUres" class="text-muted small mt-2 d-none">
+                    Még nincs elküldött üzenet a szinkronizált postaládában.
+                </div>
             </div>
-            <div class="table-container overflow-auto">
-                <table id="uzenetekTable" class="table table-striped table-hover w-100">
-                    <thead>
-                        <tr>
-                            <th style="width: 34px;" class="text-center">
-                                <input type="checkbox" class="form-check-input m-0" id="uzenetSelectAll"
-                                       title="Az összes (szűrt) üzenet kijelölése">
-                            </th>
-                            <th style="width: 130px;">Diák</th>
-                            <th style="width: 180px;">Feladó</th>
-                            <th>Tárgy</th>
-                            <th style="width: 140px;">Időpont</th>
-                            <th style="width: 150px;">Csatolmány</th>
-                            <th style="width: 90px;">Művelet</th>
-                        </tr>
-                    </thead>
-                    <tbody></tbody>
-                </table>
+            {% endif %}
             </div>
         </div>
 
@@ -2469,6 +2526,28 @@
   </div>
 </div>
 
+<!-- MODAL BESZÉLGETÉS-LÁNC (KRÉTA e-Üzenet, #197) -->
+<div class="modal fade" id="beszelgetesModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable modal-fullscreen-sm-down">
+    <div class="modal-content">
+      <div class="modal-header bg-primary text-white p-2 px-3">
+        <h6 class="modal-title m-0"><i class="fa-solid fa-comments me-2"></i>Beszélgetés</h6>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <div id="beszelgetesHianyzo" class="alert alert-warning py-1 px-2 small d-none">
+          <i class="fa-solid fa-triangle-exclamation me-1"></i>
+          A beszélgetés korábbi üzenete nem érhető el a helyi postaládában.
+        </div>
+        <div id="beszelgetesLista"></div>
+      </div>
+      <div class="modal-footer p-2">
+        <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Bezárás</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <!-- MODAL ÚJ ÜZENET ÍRÁSÁHOZ (KRÉTA e-Üzenet, #192) -->
 <div class="modal fade" id="ujUzenetModal" tabindex="-1" aria-hidden="true"
      data-bs-backdrop="static" data-bs-keyboard="false">
@@ -2827,6 +2906,7 @@
 <script src="{{ url_for('static', filename='vendor/datatables-responsive/2.5.0/responsive.bootstrap5.min.js') }}"></script>
 
 <script src="{{ url_for('static', filename='js/core.js') }}?v={{ app_version }}"></script>
+<script>window.SULIHUB_SZEREP = "{{ felhasznalo.szerep if felhasznalo else '' }}";</script>
 {% if not fiokok_aktiv and profilok|length > 1 %}
 <script src="{{ url_for('static', filename='js/profil.js') }}?v={{ app_version }}"></script>
 {% endif %}

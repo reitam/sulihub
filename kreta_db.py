@@ -39,7 +39,7 @@ def get_db_connection():
 # → minden oldal 500-as hibát adott. Ezért a hiányzó sémát itt pótoljuk.
 SCRAPER_TABLES = ("esemenyek", "uzenetek", "orarend", "hianyzasok", "igazolasok")
 APP_OWN_TABLES = ("kifizetesek", "sync_runs", "app_meta", "kommentek")
-SCHEMA_VERSION = 14
+SCHEMA_VERSION = 15
 CORE_TABLES = SCRAPER_TABLES + APP_OWN_TABLES
 _schema_lock = threading.Lock()
 _schema_bootstrapping = False
@@ -282,6 +282,12 @@ def _migracio_14(conn):
     kreta_uzenet_kuldes.ensure_schema(conn)
 
 
+def _migracio_15(conn):
+    """v15: elküldött e-Üzenetek + beszélgetés-lánc (Kaneo #197), idempotens."""
+    import kreta_uzenetek_kuldott
+    kreta_uzenetek_kuldott.ensure_schema(conn)
+
+
 # Verziózott migrációs lánc (Kaneo #91). A meglévő oszlop-hozzáadásokat az
 # idempotens init_db_extensions végzi (base séma), az új változások ide jönnek.
 MIGRATIONS = [
@@ -296,6 +302,7 @@ MIGRATIONS = [
     (12, _migracio_12),
     (13, _migracio_13),
     (14, _migracio_14),
+    (15, _migracio_15),
 ]
 
 

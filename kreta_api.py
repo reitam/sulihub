@@ -745,13 +745,22 @@ class KretaApiClient:
                 existing["Fogadoorak"] = list(slots.values())
         return list(blocks.values())
 
-    def fetch_messages(self) -> list[dict]:
+    def fetch_mailbox_elements(self) -> list[dict]:
+        """A teljes postaláda (beérkezett + elküldött) nyers elemei."""
         data = self._eadmin_get("kommunikacio/postaladaelemek/sajat")
+        return data if isinstance(data, list) else []
+
+    def fetch_messages(self) -> list[dict]:
+        """Beérkezett, nem törölt elemek (a meglévő viselkedés)."""
         return [
-            item for item in (data or [])
-            if not item.get("isToroltElem")
-            and (item.get("tipus") or {}).get("kod") in (None, "BEERKEZETT")
+            item for item in self.fetch_mailbox_elements()
+            if not item.get("isToroltElem") and is_received_element(item)
         ]
+
+    def fetch_sent_messages(self) -> list[dict]:
+        """Elküldött elemek (a törölteket is, hogy a helyi tábla jelölhesse)."""
+        return [item for item in self.fetch_mailbox_elements()
+                if is_sent_element(item)]
 
     def fetch_message_detail(self, mailbox_id: str | int) -> dict:
         return self._eadmin_get(f"kommunikacio/postaladaelemek/{mailbox_id}")
@@ -1248,19 +1257,56 @@ def attachments_from_detail(detail) -> list[dict]:
     return []
 
 
+def message_type(item: dict) -> str:
+    """A postaláda-elem típusa (BEERKEZETT / ELKULDOTT / egyéb)."""
+    return str((item.get("tipus") or {}).get("kod") or "").strip().upper()
+
+
+def is_sent_element(item: dict) -> bool:
+    return message_type(item) == "ELKULDOTT"
+
+
+def is_received_element(item: dict) -> bool:
+    return message_type(item) in ("", "BEERKEZETT")
+
+
 def normalize_message(item: dict) -> dict:
     message = item.get("uzenet") or {}
     name = _text(message.get("feladoNev"))
     title = _text(message.get("feladoTitulus"))
     sender = f"{name} ({title})" if title else name
+    cimzettlista = message.get("cimzettLista") or []
+    if not isinstance(cimzettlista, list):
+        cimzettlista = []
+    cimzett = ", ".join(str(c.get("nev") or "").strip()
+                        for c in cimzettlista if isinstance(c, dict) and c.get("nev"))
     return {
         "uzenet_id": _text(message.get("azonosito") or item.get("azonosito")),
         # A postalada-elem azonosítója — a részletes törzs ezzel kérhető le.
         "posta_id": _text(item.get("azonosito")),
         "felado": sender,
+        "cimzett": cimzett,
+        "cimzettlista": cimzettlista,
+        "cimzett_elrejtve": bool(message.get("isCimzettekElrejtve")),
         "targy": _text(message.get("targy")),
         "idopont": hu_datetime(message.get("kuldesDatum")),
         "szoveg": html_to_text(message.get("szoveg")),
         "csatolmanyok": message.get("csatolmanyok") or [],
         "olvasott": bool(item.get("isElolvasva")),
+        # Pontos beszélgetés-lánc: a válasznál a KRÉTA ezeket is adja.
+        "elozo_uzenet_id": _text(message.get("elozoUzenetAzonosito")),
+        "beszelgetes_id": _text(message.get("beszelgetesAzonosito")),
+        "statusz": message.get("statusz") or {},
+        "torolt": bool(item.get("isToroltElem")),
+        "irany": "BEERKEZETT",
     }
+
+
+def normalize_sent_message(item: dict) -> dict:
+    """Elküldött postaláda-elem normalizálása (a feladó a szülő)."""
+    data = normalize_message(item)
+    data["irany"] = "ELKULDOTT"
+    csatolmanyok = data.get("csatolmanyok") or []
+    if csatolmanyok and isinstance(csatolmanyok[0], dict):
+        data["csatolmany_nev"] = str(csatolmanyok[0].get("fajlNev") or "")
+    return data

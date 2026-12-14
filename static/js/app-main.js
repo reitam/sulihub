@@ -412,9 +412,15 @@ $(document).ready(function() {
                     if (type !== 'display') return data || '';
                     let safeText = (data || '').replace(/"/g, '&quot;');
                     let dot = row.olvasott ? '' : '<span class="uzenet-status-dot" title="Olvasatlan"></span>';
+                    let threadBtn = (window.SULIHUB_SZEREP !== 'gyerek'
+                                     && Number(row.beszelgetes_db) > 1)
+                        ? `<button type="button" class="btn btn-sm btn-link p-0 ms-1 btn-thread-msg"` +
+                          ` data-forras="beerkezett" data-id="${row.id}"` +
+                          ` title="Beszélgetés megnyitása"><i class="fa-solid fa-comments"></i></button>`
+                        : '';
                     // A pötty és a tárgy közös flex-sorban: a pötty ne vegye el a
                     // helyet a hosszú tárgy elől (különben csak „…” látszott).
-                    return `<span class="uzenet-targy-cell">${dot}<span class="cell-truncate" title="${safeText}">${data || '-'}</span></span>`;
+                    return `<span class="uzenet-targy-cell">${dot}<span class="cell-truncate" title="${safeText}">${data || '-'}</span>${threadBtn}</span>`;
                 }
             },
             { 
@@ -464,6 +470,112 @@ $(document).ready(function() {
     }, 120);
         }
     });
+
+    // ── ELKÜLDÖTT ÜZENETEK (#197) ─────────────────────────────────────────
+    let kuldottTable = null;
+    if ($('#uzenetekKuldottTable').length) {
+        kuldottTable = $('#uzenetekKuldottTable').DataTable({
+            responsive: true,
+            language: HU_DT_LANG,
+            pageLength: 25,
+            order: [[0, 'desc']],
+            autoWidth: false,
+            columnDefs: [
+                { targets: 2, responsivePriority: 1 },
+                { targets: 1, responsivePriority: 2 },
+                { targets: 4, responsivePriority: 3 }
+            ],
+            columns: [
+                { data: 'idopont' },
+                { data: 'cimzett' },
+                {
+                    data: 'targy',
+                    render: function(data, type, row) {
+                        if (type !== 'display') return data || '';
+                        const safe = escapeHtml(data || '-');
+                        const valasz = Number(row.valasz_db) > 0
+                            ? `<span class="badge bg-info text-dark ms-1">` +
+                              `<i class="fa-solid fa-reply me-1"></i>${row.valasz_db} válasz</span>`
+                            : '';
+                        const torolt = row.torolt
+                            ? '<span class="badge bg-secondary ms-1">Törölve</span>' : '';
+                        return `<span class="uzenet-targy-cell">` +
+                               `<span class="cell-truncate" title="${safe}">${safe}</span>` +
+                               `${valasz}${torolt}</span>`;
+                    }
+                },
+                {
+                    data: 'csatolmany_nev',
+                    render: function(data) {
+                        if (!data) return '-';
+                        return `<span class="badge bg-primary cell-truncate" title="${escapeHtml(data)}">` +
+                               `<i class="fa-solid fa-paperclip me-1"></i>${escapeHtml(data)}</span>`;
+                    }
+                },
+                {
+                    data: null,
+                    orderable: false,
+                    searchable: false,
+                    render: function(data, type, row) {
+                        return `<button type="button" class="btn btn-sm btn-info text-dark py-0 px-2 btn-thread-msg"` +
+                               ` data-forras="kuldott" data-id="${row.id}" title="Beszélgetés megnyitása">` +
+                               `<i class="fa-solid fa-comments me-1"></i>Megnyitás</button>`;
+                    }
+                }
+            ]
+        });
+    }
+
+    function loadKuldott() {
+        if (!kuldottTable) return;
+        const diak = $('#uzenetFilterDiak').val() || '';
+        const torolt = $('#uzenetKuldottTorolt').is(':checked') ? 1 : 0;
+        $.getJSON(`/api/uzenetek/elkuldott?diak=${encodeURIComponent(diak)}&torolt=${torolt}`,
+            function(res) {
+                const rows = (res && res.rows) || [];
+                kuldottTable.clear().rows.add(rows).draw();
+                $('#uzenetKuldottUres').toggleClass('d-none', rows.length > 0);
+            }).fail(function() {
+                $('#uzenetKuldottUres').removeClass('d-none')
+                    .text('Az elküldött üzenetek betöltése nem sikerült.');
+            });
+    }
+
+    function openBeszgetes(forras, id) {
+        if (window.SULIHUB_SZEREP === 'gyerek') return;
+        $.getJSON(`/api/uzenetek/beszelgetes?forras=${encodeURIComponent(forras)}&id=${encodeURIComponent(id)}`,
+            function(res) {
+                if (!res || res.status !== 'ok') return;
+                $('#beszelgetesHianyzo').toggleClass('d-none', !res.hianyzo_gyoker);
+                const darab = (res.uzenetek || []).length;
+                const html = (res.uzenetek || []).map(function(m) {
+                    const kuldott = m.irany === 'ELKULDOTT';
+                    const felek = kuldott
+                        ? 'Címzett: ' + escapeHtml(m.cimzett || '-')
+                        : 'Feladó: ' + escapeHtml(m.felado || '-');
+                    const statusz = kuldott && m.statusz && m.statusz.nev
+                        ? `<span class="badge bg-success ms-1">${escapeHtml(m.statusz.nev)}</span>`
+                        : '';
+                    const torolt = m.torolt
+                        ? '<span class="badge bg-secondary ms-1">Törölve</span>' : '';
+                    const csat = m.csatolmany_nev
+                        ? `<div class="small mt-1"><i class="fa-solid fa-paperclip me-1"></i>` +
+                          `${escapeHtml(m.csatolmany_nev)}</div>`
+                        : '';
+                    return `<div class="d-flex ${kuldott ? 'justify-content-end' : 'justify-content-start'} mb-2">` +
+                        `<div class="border rounded p-2 ${kuldott ? 'bg-primary text-white' : 'bg-light'}"` +
+                        ` style="max-width:85%">` +
+                        `<div class="small ${kuldott ? 'text-white-50' : 'text-muted'}">` +
+                        `${felek} · ${escapeHtml(m.idopont || '')}${statusz}${torolt}</div>` +
+                        `<div class="fw-bold">${escapeHtml(m.targy || '')}</div>` +
+                        `<div style="white-space:pre-wrap">${escapeHtml(m.szoveg || '')}</div>` +
+                        `${csat}</div></div>`;
+                }).join('');
+                $('#beszelgetesLista').html(html || '<div class="text-muted small">Nincs megjeleníthető üzenet.</div>');
+                bootstrap.Modal.getOrCreateInstance(
+                    document.getElementById('beszelgetesModal')).show();
+            });
+    }
 
     // ── HIÁNYZÁSOK / KÉSÉSEK ÉS IGAZOLÁSOK ────────────────────────────────
     function escapeHtml(value) {
@@ -2307,6 +2419,7 @@ $(document).ready(function() {
         });
 
         loadUzenetek();
+        loadKuldott();
 
         // A dashboard a saját, szűrő nélküli adatát kéri (Kaneo #76) — így az
         // eseménylista filtrációja nem tudja kiüríteni a csempéket/feedet.
@@ -3289,6 +3402,17 @@ $(document).ready(function() {
         uzenetKijelolt.clear();
         updateUzenetKijeloles();
         loadUzenetek();
+        loadKuldott();
+    });
+
+    $('#uzenetKuldottTorolt').on('change', loadKuldott);
+    $('#uzenetElkuldottTab').on('shown.bs.tab', loadKuldott);
+    $(document).on('click', '.btn-thread-msg', function(e) {
+        e.preventDefault();
+        e.stopPropagation();
+        const forras = $(this).data('forras');
+        const id = $(this).data('id');
+        if (forras && id) openBeszgetes(forras, id);
     });
 
     $('#uzenetekTable').on('click', '.btn-toggle-msg-read', function(e) {

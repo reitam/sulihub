@@ -176,8 +176,14 @@ a saját szerveren maradnak.
  bármikor megtekinthetők; a profil csak kényelmi beállítás, eszközönként tárolva.
 
 ### ✉️ Üzenetek és üzenetküldés
-- A **Beérkezett üzenetek** fül továbbra is letölti és olvashatóvá teszi a KRÉTA
+- Az **Üzenetek** fül továbbra is letölti és olvashatóvá teszi a KRÉTA
   üzeneteket (teljes törzzsel, csatolmányokkal, helyi olvasottsággal).
+- A fülön **Beérkezett** és **Elküldött** sub-tab van. Az **Elküldött** a KRÉTA
+  Elküldött mappáját mutatja (a töröltek külön kapcsolóval), és a válaszokat a
+  KRÉTA explicit `beszelgetesAzonosito` / `elozoUzenetAzonosito` mezői alapján
+  **beszélgetés-láncba** fűzi: a tárgy mellett „N válasz” jelzés, a megnyitott
+  beszélgetésben buborékos, időrendes lánc. A SuliHubból küldött üzenet a
+  következő szinkron után jelenik meg itt; válaszküldés még nincs.
 - **Új üzenet** küldése a felületről (**csak szülői szintű fiókkal**: `szulo`/`admin`;
   a `gyerek` szerep 403-at kap, és a gomb sem látszik; nyitott módban a helyi
   felhasználó küldhet). A címzettek **gyerekenként** a saját KRÉTA-fiókból jönnek:

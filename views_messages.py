@@ -11,8 +11,10 @@ import re
 import sqlite3
 
 from flask import jsonify, request
+from werkzeug.exceptions import Forbidden
 from kreta_felhasznalok import biztos_diak, current_user, diak_szuro
 
+import kreta_uzenetek_kuldott
 from kreta_db import (
     KOMMENT_CEL_TIPUSOK, KOMMENT_MAX_HOSSZ, _now_iso, ensure_run_tables,
     get_db_connection, komment_kulcs_uzenet, komment_szamok,
@@ -28,6 +30,7 @@ def api_uzenetek():
         return jsonify([])
 
     conn = get_db_connection()
+    kreta_uzenetek_kuldott.ensure_schema(conn)
     cursor = conn.cursor()
 
     diak = diak_szuro(request.args.get("diak", ""))
@@ -42,6 +45,11 @@ def api_uzenetek():
     cursor.execute(query, params)
     rows = cursor.fetchall()
     komment_db = komment_szamok(cursor, "uzenet")
+    # #197: a beérkezett sorokhoz a beszélgetés-lánc jelzései.
+    try:
+        thread_ann = kreta_uzenetek_kuldott.received_annotations(conn, diak, rows)
+    except sqlite3.Error:
+        thread_ann = {}
 
     uzenetek = []
     for r in rows:
@@ -55,6 +63,7 @@ def api_uzenetek():
 
         olvasott = bool(r["olvasott"]) if "olvasott" in keys and r["olvasott"] else False
 
+        ann = thread_ann.get(r["id"]) or {}
         uzenetek.append({
             "id": r["id"],
             "diak_nev": r["diak_nev"] if "diak_nev" in keys else "",
@@ -66,12 +75,63 @@ def api_uzenetek():
             "csatolmany_nev": cs_nev or "",
             "csatolmany_utvonal": cs_ut or "",
             "olvasott": olvasott,
+            "uzenet_id": (r["uzenet_id"] if "uzenet_id" in keys else "") or "",
+            "elozo_uzenet_id": (r["elozo_uzenet_id"] if "elozo_uzenet_id" in keys else "") or "",
+            "beszelgetes_id": (r["beszelgetes_id"] if "beszelgetes_id" in keys else "") or "",
+            "irany": (r["irany"] if "irany" in keys else "") or "BEERKEZETT",
+            "beszelgetes_db": int(ann.get("beszelgetes_db") or 0),
+            "valasz_db": int(ann.get("valasz_db") or 0),
+            "valasz_erre": ann.get("valasz_erre"),
             "komment_kulcs": kulcs,
             "komment_db": int(komment_db.get(kulcs, 0))
         })
 
     conn.close()
     return jsonify(uzenetek)
+
+
+@bp.route("/api/uzenetek/beszelgetes")
+def api_uzenet_beszelgetes():
+    """Egy üzenet beszélgetés-lánca (#197) — csak szülő/admin.
+
+    A thread a KRÉTA explicit `beszelgetesAzonosito` / `elozoUzenetAzonosito`
+    mezőire épül; tárgy-heurisztika nincs. A kimenő szöveg miatt gyerek-szerep
+    nem kaphatja meg.
+    """
+    user = current_user()
+    if user and user.get("szerep") == "gyerek":
+        raise Forbidden()
+    forras = (request.args.get("forras") or "").strip().lower()
+    if forras not in ("kuldott", "beerkezett"):
+        return jsonify({"status": "error", "message": "Ismeretlen forrás."}), 400
+    try:
+        local_id = int(request.args.get("id", ""))
+    except (TypeError, ValueError):
+        return jsonify({"status": "error", "message": "Hibás üzenet-azonosító."}), 400
+    if not os.path.exists(DB_FILE):
+        return jsonify({"status": "error", "message": "Nincs adatbázis."}), 404
+    conn = get_db_connection()
+    try:
+        kreta_uzenetek_kuldott.ensure_schema(conn)
+        table = ("uzenetek_kuldott" if forras == "kuldott" else "uzenetek")
+        try:
+            anchor = conn.execute(
+                f"SELECT diak_nev FROM {table} WHERE id = ?", (local_id,)).fetchone()
+        except sqlite3.Error as exc:
+            return jsonify({"status": "error", "message": str(exc)}), 500
+        if anchor is None:
+            return jsonify({"status": "error", "message": "Az üzenet nem található."}), 404
+        diak = str(anchor["diak_nev"] or "")
+        kert = diak_szuro(request.args.get("diak", ""))
+        if kert and kert != diak:
+            return jsonify({"status": "error", "message": "Az üzenet nem található."}), 404
+        biztos_diak(diak)
+        data = kreta_uzenetek_kuldott.thread_of(conn, diak, forras, local_id)
+        if data is None:
+            return jsonify({"status": "error", "message": "Az üzenet nem található."}), 404
+        return jsonify({"status": "ok", "forras": forras, "diak": diak, **data})
+    finally:
+        conn.close()
 
 
 @bp.route("/api/uzenetek/<int:uzenet_id>/olvasott", methods=["POST"])

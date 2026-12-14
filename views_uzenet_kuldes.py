@@ -17,6 +17,7 @@ from flask import jsonify, request
 from werkzeug.exceptions import Forbidden
 
 import kreta_api
+import kreta_uzenetek_kuldott
 from kreta_api import safe_fajlnev
 from kreta_db import get_db_connection
 from kreta_felhasznalok import biztos_diak, current_user, diak_szuro
@@ -452,6 +453,33 @@ def api_uzenet_kuldes():
         })
     finally:
         client.close()
+
+
+@bp.route("/api/uzenetek/elkuldott")
+def api_uzenetek_elkuldott():
+    """A KRÉTA Elküldött mappa helyi másolata (#197) — csak szülő/admin."""
+    _szulo_ellenorzes()
+    diak = diak_szuro(request.args.get("diak", ""))
+    if diak:
+        biztos_diak(diak)
+    include_deleted = (request.args.get("torolt") or "").lower() in ("1", "true", "igen")
+    try:
+        limit = int(request.args.get("limit", 500))
+    except (TypeError, ValueError):
+        limit = 500
+    limit = max(1, min(limit, 2000))
+    if not os.path.exists(DB_FILE):
+        return jsonify({"status": "ok", "diak": diak, "rows": []})
+    conn = get_db_connection()
+    try:
+        kreta_uzenetek_kuldott.ensure_schema(conn)
+        rows = kreta_uzenetek_kuldott.sent_rows(
+            conn, diak or None, include_deleted=include_deleted, limit=limit)
+    except sqlite3.Error as exc:
+        return jsonify({"status": "error", "message": str(exc)}), 500
+    finally:
+        conn.close()
+    return jsonify({"status": "ok", "diak": diak, "rows": rows})
 
 
 @bp.route("/api/uzenetek/kuldott")

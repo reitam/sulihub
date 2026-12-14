@@ -20,6 +20,7 @@ import kreta_api_sync
 import kreta_hazi_csatolmany
 import kreta_orarend_valtozas
 import kreta_uzenet_kuldes
+import kreta_uzenetek_kuldott
 import kreta_sync
 import kreta_tanev
 from kreta_paths import CSATOLMANYOK_DIR as _PATHS_CSATOLMANYOK_DIR
@@ -189,6 +190,12 @@ def init_db():
             csatolmany_utvonal TEXT,
             csatolmany_proba INTEGER DEFAULT 0,
             olvasott INTEGER DEFAULT 0,
+            irany TEXT DEFAULT 'BEERKEZETT',
+            elozo_uzenet_id TEXT,
+            beszelgetes_id TEXT,
+            cimzettlista TEXT,
+            statusz TEXT,
+            cimzett_elrejtve INTEGER DEFAULT 0,
             letrehozva TEXT
         )
     ''')
@@ -334,6 +341,9 @@ def init_db():
 
     # e-Üzenet küldés (#192): címzett-cache + audit táblák.
     kreta_uzenet_kuldes.ensure_schema(conn)
+
+    # Elküldött üzenetek + thread-mezők (#197).
+    kreta_uzenetek_kuldott.ensure_schema(conn)
 
     conn.commit()
     conn.close()
@@ -1020,7 +1030,8 @@ def api_provider_uzenetek(student, client_factory=None):
 
     log("\n[API] Üzenetek lekérése ...")
     client = client_factory(student) if client_factory else kreta_api_sync.client_for(student)
-    messages = kreta_api_sync.fetch_messages(client)
+    # Egy postaláda-hívás: beérkezett + elküldött (#197).
+    messages, sent_messages = kreta_api_sync.fetch_mailbox(client)
 
     new_messages = [
         m for m in messages
@@ -1089,17 +1100,41 @@ def api_provider_uzenetek(student, client_factory=None):
             # a fájl nem jött le (csak api módban jutunk ide): a nevet mentjük,
             # az útvonal üres marad — a felület így is látja, hogy volt csatolmány
             csatolmany_nev = expected_names[m["uzenet_id"]][0]
-        save_uzenet_to_db(diak_nev, m["felado"], m["targy"], m["idopont"], m["szoveg"],
-                          csatolmany_nev, csatolmany_utvonal, m.get("posta_id") or "",
-                          olvasott=1 if m.get("olvasott") else 0)
+        save_uzenet_to_db(
+            diak_nev, m["felado"], m["targy"], m["idopont"], m["szoveg"],
+            csatolmany_nev, csatolmany_utvonal, m.get("posta_id") or "",
+            olvasott=1 if m.get("olvasott") else 0,
+            uzenet_id=m.get("uzenet_id") or "",
+            elozo_uzenet_id=m.get("elozo_uzenet_id") or "",
+            beszelgetes_id=m.get("beszelgetes_id") or "",
+            cimzettlista=m.get("cimzettlista") or [],
+            statusz=m.get("statusz") or {},
+            cimzett_elrejtve=1 if m.get("cimzett_elrejtve") else 0)
         uj += 1
 
     # `api` módban a letöltési hiba miatt fájl nélkül mentett üzenetek pótlása
     # a következő futásokon (max. 3 próba), hogy ne legyen végleges adatrés.
     _csatolmany_potlas(diak_nev, client)
 
+    # #197: a beérkezett sorok thread-mezőinek pótlása + az elküldött mappa.
+    # A kimenő szinkron hibája ne buktassa a beérkezett adatkört.
+    try:
+        mentett = kreta_uzenetek_kuldott.sync_sent(
+            diak_nev, sent_messages, client=client)
+        if mentett:
+            log(f"    [Üzenetek] {mentett} új elküldött üzenet mentve.")
+    except Exception as exc:  # noqa: BLE001
+        log(f"    [FIGYELEM] az elküldött üzenetek szinkronja nem sikerült: "
+            f"{kreta_sync.describe_error(exc)}")
+    try:
+        kreta_uzenetek_kuldott.backfill_received(diak_nev, messages)
+    except Exception as exc:  # noqa: BLE001
+        log(f"    [FIGYELEM] a beérkezett üzenetek thread-mezőinek pótlása "
+            f"nem sikerült: {kreta_sync.describe_error(exc)}")
+
     NEW_MESSAGE_COUNTS[diak_nev] = uj
-    log(f"  [ÜZENETEK OK] {len(messages)} üzenet az API-ból ({uj} új).")
+    log(f"  [ÜZENETEK OK] {len(messages)} beérkezett + "
+        f"{len(sent_messages)} elküldött üzenet az API-ból ({uj} új beérkezett).")
 
 
 def _unique_path(path):
@@ -1718,19 +1753,33 @@ def uzenet_csatolmany_proba_novel(row_id):
 
 
 def save_uzenet_to_db(diak_nev, felado, targy, idopont, szoveg, csatolmany_nev="",
-                      csatolmany_utvonal="", posta_id="", olvasott=0):
-    """Menti a beolvasott új üzenetet az adatbázisba."""
+                      csatolmany_utvonal="", posta_id="", olvasott=0,
+                      uzenet_id="", elozo_uzenet_id="", beszelgetes_id="",
+                      cimzettlista=None, statusz=None, cimzett_elrejtve=0):
+    """Menti a beolvasott új üzenetet az adatbázisba.
+
+    A #197 óta a beérkezett oldal is tárolja a KRÉTA explicit thread-mezőit
+    (`uzenet_id`, `elozo_uzenet_id`, `beszelgetes_id`), hogy a válaszok
+    pontosan párosíthatók legyenek.
+    """
     conn = sqlite3.connect(DB_FILE)
     cursor = conn.cursor()
     try:
         tanev = kreta_tanev.tanev_of(idopont)
+        cimzettlista_json = (json.dumps(cimzettlista, ensure_ascii=False)
+                             if isinstance(cimzettlista, (list, dict)) else (cimzettlista or ""))
+        statusz_json = (json.dumps(statusz, ensure_ascii=False)
+                        if isinstance(statusz, (dict, list)) else (statusz or ""))
         cursor.execute('''
-            INSERT INTO uzenetek 
+            INSERT INTO uzenetek
             (diak_nev, felado, targy, idopont, szoveg, csatolmany_nev, csatolmany_utvonal,
-             posta_id, olvasott, tanev, tanev_forras, letrehozva)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+             posta_id, olvasott, tanev, tanev_forras, uzenet_id, elozo_uzenet_id,
+             beszelgetes_id, cimzettlista, statusz, cimzett_elrejtve, irany, letrehozva)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'BEERKEZETT', ?)
         ''', (diak_nev, felado, targy, idopont, szoveg, csatolmany_nev, csatolmany_utvonal,
               posta_id, 1 if olvasott else 0, tanev, kreta_tanev.TANEV_FORRAS_SZAMITOTT,
+              uzenet_id, elozo_uzenet_id, beszelgetes_id, cimzettlista_json, statusz_json,
+              1 if cimzett_elrejtve else 0,
               datetime.now().strftime("%Y-%m-%d %H:%M:%S")))
         conn.commit()
     except Exception as ex:

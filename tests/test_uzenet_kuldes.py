@@ -284,6 +284,23 @@ try:
 finally:
     v.current_user = eredeti
 
+print("\n9) Gyerek-szerep nem látja az elküldöttet/threadet")
+eredeti = v.current_user
+v.current_user = lambda: {"szerep": "gyerek", "diak_nev": "Első Gyerek"}
+try:
+    r = client.get("/api/uzenetek/elkuldott")
+    ok(r.status_code == 403, f"elküldött lista gyereknek 403 ({r.status_code})")
+    import views_messages as vm
+    eredeti_vm = vm.current_user
+    vm.current_user = lambda: {"szerep": "gyerek", "diak_nev": "Első Gyerek"}
+    try:
+        r = client.get("/api/uzenetek/beszelgetes?forras=kuldott&id=1")
+        ok(r.status_code == 403, f"thread gyereknek 403 ({r.status_code})")
+    finally:
+        vm.current_user = eredeti_vm
+finally:
+    v.current_user = eredeti
+
 print("\nKÉSZ" if not _hibak else f"\nKÉSZ — {len(_hibak)} HIBA")
 shutil.rmtree(work, ignore_errors=True)
 sys.exit(1 if _hibak else 0)
