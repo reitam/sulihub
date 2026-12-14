@@ -326,17 +326,50 @@ def api_uzenet_kuldes():
         return jsonify({"status": "error",
                         "message": "A gyermekhez nincs aktív KRÉTA-fiók."}), 404
 
+    # Címzettek: az új felület `cimzettek` listát küld (kategóriánként), a régi
+    # kliens egyetlen `kreta_azonosito`-t; mindkettőt ugyanígy validáljuk.
+    raw_cimzettek = data.get("cimzettek")
+    if raw_cimzettek is None:
+        raw_cimzettek = [{"kategoria": kategoria,
+                          "kreta_azonosito": data.get("kreta_azonosito")}]
+    if not isinstance(raw_cimzettek, list) or not raw_cimzettek:
+        return jsonify({"status": "error",
+                        "message": "Válassz legalább egy címzettet."}), 400
+    if len(raw_cimzettek) > 20:
+        return jsonify({"status": "error",
+                        "message": "Egyszerre legfeljebb 20 címzettnek küldhető üzenet."}), 400
+
     conn = get_db_connection()
     try:
         ensure_schema(conn)
-        cimzett = find_recipient(conn, diak, kategoria, data.get("kreta_azonosito"))
+        cimzettek = []
+        latott = set()
+        for item in raw_cimzettek:
+            if not isinstance(item, dict):
+                return jsonify({"status": "error",
+                                "message": "A címzett adatai hibásak."}), 400
+            item_kategoria = str(item.get("kategoria") or kategoria).strip().upper()
+            if item_kategoria not in KATEGORIA_BY_KOD:
+                return jsonify({"status": "error",
+                                "message": "Ismeretlen címzett-kategória."}), 400
+            cimzett = find_recipient(conn, diak, item_kategoria,
+                                     item.get("kreta_azonosito"))
+            if cimzett is None:
+                return jsonify({"status": "error",
+                                "message": "A címzett nem található; frissítsd a címzettlistát."}), 400
+            kulcs = (item_kategoria, cimzett["kreta_azonosito"])
+            if kulcs in latott:
+                continue
+            latott.add(kulcs)
+            cimzett["kategoria"] = item_kategoria
+            cimzettek.append(cimzett)
     except sqlite3.Error as exc:
         return jsonify({"status": "error", "message": str(exc)}), 500
     finally:
         conn.close()
-    if cimzett is None:
+    if not cimzettek:
         return jsonify({"status": "error",
-                        "message": "A címzett nem található; frissítsd a címzettlistát."}), 400
+                        "message": "Válassz legalább egy címzettet."}), 400
 
     client = _client_for(student)
     try:
@@ -345,12 +378,23 @@ def api_uzenet_kuldes():
         except Exception as exc:  # noqa: BLE001
             return jsonify({"status": "error",
                             "message": f"A KRÉTA üzenetkorlátja nem kérdezhető le: {exc}"}), 502
+        # Az audit egy sorba írja a címzetteket (a szöveget nem tárolja).
+        audit_kategoria = (cimzettek[0]["kategoria"]
+                           if len({c["kategoria"] for c in cimzettek}) == 1
+                           else "VEGYES")
+        audit_kreta_id = cimzettek[0]["kreta_azonosito"]
+        audit_nev = ", ".join(c["nev"] for c in cimzettek)
+
+        if korlat.get("egy_cimzett") and len(cimzettek) > 1:
+            return jsonify({"status": "error",
+                            "message": "A KRÉTA beállítása szerint ennél a gyermeknél "
+                                       "egy üzenetben csak egy címzett lehet."}), 400
         if korlat.get("korlatozva") and korlat.get("meg_ma", 0) <= 0:
             conn = get_db_connection()
             try:
                 ensure_schema(conn)
                 log_send(conn, diak, (user or {}).get("felhasznalonev") or "open",
-                         kategoria, cimzett["kreta_azonosito"], cimzett["nev"],
+                         audit_kategoria, audit_kreta_id, audit_nev,
                          targy, len(szoveg), "korlat",
                          "A napi KRÉTA-üzenetkorlát elfogyott.",
                          csatolmany_db=1 if csatolmany else 0)
@@ -360,14 +404,17 @@ def api_uzenet_kuldes():
                             "message": "A KRÉTA napi üzenetkorlátja elfogyott — ma már "
                                        "nem küldhető több üzenet ezzel a fiókkal."}), 429
 
-        payload = {
-            # A Filc kliens új címzettnél 0-t küld; a KRÉTA a kretaAzonosito+tipus
-            # alapján azonosítja a tanárt.
-            "azonosito": 0,
-            "kretaAzonosito": cimzett["kreta_azonosito"],
-            "nev": cimzett["nev"],
-            "tipus": cimzett["tipus"],
-        }
+        payload = [
+            {
+                # A Filc kliens új címzettnél 0-t küld; a KRÉTA a kretaAzonosito+tipus
+                # alapján azonosítja a tanárt.
+                "azonosito": 0,
+                "kretaAzonosito": c["kreta_azonosito"],
+                "nev": c["nev"],
+                "tipus": c["tipus"],
+            }
+            for c in cimzettek
+        ]
         try:
             client.send_message(payload, targy, szoveg,
                                 attachments=[csatolmany] if csatolmany else None)
@@ -376,7 +423,7 @@ def api_uzenet_kuldes():
             try:
                 ensure_schema(conn)
                 log_send(conn, diak, (user or {}).get("felhasznalonev") or "open",
-                         kategoria, cimzett["kreta_azonosito"], cimzett["nev"],
+                         audit_kategoria, audit_kreta_id, audit_nev,
                          targy, len(szoveg), "hiba", str(exc),
                          csatolmany_db=1 if csatolmany else 0)
             finally:
@@ -388,7 +435,7 @@ def api_uzenet_kuldes():
         try:
             ensure_schema(conn)
             log_send(conn, diak, (user or {}).get("felhasznalonev") or "open",
-                     kategoria, cimzett["kreta_azonosito"], cimzett["nev"],
+                     audit_kategoria, audit_kreta_id, audit_nev,
                      targy, len(szoveg), "ok",
                      csatolmany_db=1 if csatolmany else 0)
         finally:
@@ -397,7 +444,8 @@ def api_uzenet_kuldes():
             "status": "ok",
             "message": "Az üzenet elküldve.",
             "diak": diak,
-            "cimzett": cimzett["nev"],
+            "cimzett": audit_nev,
+            "cimzettek": [c["nev"] for c in cimzettek],
             "targy": targy,
             "csatolmany": bool(csatolmany),
             "korlat": korlat,

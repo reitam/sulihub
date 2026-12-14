@@ -2501,11 +2501,23 @@
           <div class="row g-2">
             <div class="col-md-4">
               <label class="form-label small fw-bold">Címzett</label>
-              <input type="text" id="ujUzenetKeres" class="form-control form-control-sm mb-1"
-                     placeholder="Keresés a címzettek között..." autocomplete="off">
+              <div class="input-group input-group-sm mb-1">
+                <input type="text" id="ujUzenetKeres" class="form-control"
+                       placeholder="Keresés a címzettek között..." autocomplete="off">
+                <button type="button" class="btn btn-primary text-nowrap" id="btnUjUzenetCimzettHozzaad">
+                  <i class="fa-solid fa-plus me-1"></i>Hozzáadás
+                </button>
+              </div>
               <select id="ujUzenetCimzett" class="form-select form-select-sm" size="5"></select>
-              <div class="form-text mb-1">
-                Egy üzenetben egy címzett; a lista a kiválasztott gyermek saját KRÉTA-fiókjából jön.
+              <div class="mt-1">
+                <div class="small fw-bold">Kiválasztott címzettek</div>
+                <div id="ujUzenetKivalasztott" class="d-flex flex-wrap gap-1 mt-1">
+                  <span class="text-muted small">Még nincs kiválasztva senki.</span>
+                </div>
+              </div>
+              <div class="form-text mb-1 mt-1">
+                Jelöld ki a listában, majd kattints a Hozzáadás gombra (vagy Enter). A lista a
+                kiválasztott gyermek saját KRÉTA-fiókjából jön.
               </div>
               <div class="d-flex flex-wrap align-items-center gap-2">
                 <button type="button" class="btn btn-sm btn-outline-secondary" id="btnUjUzenetFrissit">

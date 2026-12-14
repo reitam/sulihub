@@ -835,16 +835,19 @@ class KretaApiClient:
             "meret": int(data.get("fajlMeretByteLength") or len(content)),
         }
 
-    def send_message(self, recipient: dict, subject: str, text: str,
+    def send_message(self, recipients: dict | list[dict], subject: str, text: str,
                      attachments: list[dict] | None = None) -> Any:
-        """Új e-Üzenet küldése egy címzettnek (opcionális csatolmánnyal).
+        """Új e-Üzenet küldése egy vagy több címzettnek (opcionális csatolmánnyal).
 
-        A `recipient` a cache-elt címzett payloadja:
+        A `recipients` egy cache-elt címzett payloadja vagy azok listája:
         `{azonosito, kretaAzonosito, nev, tipus}`. A KRÉTA a címzettlistát
         `cimzettLista` néven várja; a tárgy/szöveg `targy`/`szoveg`. A
         `csatolmanyok` a `upload_message_attachment` eredményeiből épül
         (Filc-kliens payloadja: `fajl.fileHandler = FileService`).
         """
+        if isinstance(recipients, dict):
+            recipients = [recipients]
+        cimzett_lista = [r for r in (recipients or []) if isinstance(r, dict)]
         csatolmanyok = []
         for item in attachments or []:
             if not item.get("ideiglenes_id") or not item.get("utvonal"):
@@ -859,7 +862,7 @@ class KretaApiClient:
                 },
             })
         payload = {
-            "cimzettLista": [recipient],
+            "cimzettLista": cimzett_lista,
             "csatolmanyok": csatolmanyok,
             "targy": subject,
             "szoveg": text,

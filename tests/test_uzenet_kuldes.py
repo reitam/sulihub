@@ -71,6 +71,7 @@ class FakeClient:
         self.sent = []
         self.uploaded = []
         self.meg_ma = 2
+        self.egy_cimzett = True
 
     def close(self):
         pass
@@ -78,7 +79,7 @@ class FakeClient:
     def fetch_message_limits(self):
         return {"isKuldhetoUzenetekSzamaKorlatozvaVan": True,
                 "kuldhetoUzenetekSzamaMegMa": self.meg_ma,
-                "isCsakEgyCimzettLehet": True}
+                "isCsakEgyCimzettLehet": self.egy_cimzett}
 
     def upload_message_attachment(self, filename, content, content_type="application/octet-stream"):
         self.uploaded.append((filename, content, content_type))
@@ -86,8 +87,8 @@ class FakeClient:
                 "ideiglenes_id": "cbb053e4-1939-494f-88a5-c983ff67821f",
                 "meret": len(content)}
 
-    def send_message(self, recipient, subject, text, attachments=None):
-        self.sent.append({"recipient": recipient, "subject": subject, "text": text,
+    def send_message(self, recipients, subject, text, attachments=None):
+        self.sent.append({"recipients": recipients, "subject": subject, "text": text,
                           "attachments": attachments})
         return {}
 
@@ -130,6 +131,8 @@ u.ensure_schema(conn)
 u.replace_recipients(conn, "Első Gyerek", "TANAROK", [
     {"kreta_azonosito": 111, "idp_azonosito": "idp-111",
      "nev": "Tanár A", "titulus": "tanár", "tipus": TANAR},
+    {"kreta_azonosito": 115, "idp_azonosito": "idp-115",
+     "nev": "Tanár C", "titulus": "tanár", "tipus": TANAR},
 ])
 u.replace_recipients(conn, "Második Gyerek", "TANAROK", [
     {"kreta_azonosito": 222, "idp_azonosito": "idp-222",
@@ -151,7 +154,7 @@ a = client.get("/api/uzenetek/cimzettek?diak=Első Gyerek").get_json()
 b = client.get("/api/uzenetek/cimzettek?diak=Második Gyerek").get_json()
 a_ids = [c["kreta_azonosito"] for k in a["kategoriak"] for c in k["cimzettek"]]
 b_ids = [c["kreta_azonosito"] for k in b["kategoriak"] for c in k["cimzettek"]]
-ok(a_ids == [111], f"Első Gyerek címzettjei: {a_ids}")
+ok(a_ids == [111, 115], f"Első Gyerek címzettjei: {a_ids}")
 ok(b_ids == [222], f"Második Gyerek címzettjei: {b_ids}")
 
 print("\n3) Megerősítés nélkül nem küld")
@@ -177,7 +180,7 @@ ok(r.status_code == 200, f"küldés 200 ({r.status_code}, {r.get_json()})")
 sent = fakes["Első Gyerek"].sent
 ok(len(sent) == 1, f"egy küldés történt: {len(sent)}")
 if sent:
-    rec = sent[0]["recipient"]
+    rec = sent[0]["recipients"][0]
     ok(rec.get("azonosito") == 0 and rec.get("kretaAzonosito") == 111,
        f"a payload a cache-elt címzett (új címzett = 0): {rec}")
     ok(rec.get("tipus", {}).get("kod") == "TANAR", "a payloadban a TANAR típus")
@@ -188,6 +191,31 @@ ok(len(rows) == 1 and rows[0]["statusz"] == "ok", f"audit sor: {dict(rows[0]) if
 ok(rows and rows[0]["szoveg_hossz"] == len("Teszt szöveg"),
    "az audit a szöveg hosszát tárolja, a szöveget nem")
 
+print("\n5b) Több címzett, ha a KRÉTA engedi; egy címzettnél elutasítva")
+fakes["Első Gyerek"].egy_cimzett = False
+ketto = {
+    "diak": "Első Gyerek", "kategoria": "TANAROK",
+    "cimzettek": [
+        {"kategoria": "TANAROK", "kreta_azonosito": 111},
+        {"kategoria": "TANAROK", "kreta_azonosito": 115},
+    ],
+    "targy": "Több címzett", "szoveg": "Több címzett szöveg",
+    "megerosites": True,
+}
+r = client.post("/api/uzenetek/kuldes", json=ketto)
+ok(r.status_code == 200, f"két címzett -> 200 ({r.status_code}, {r.get_json()})")
+sent = fakes["Első Gyerek"].sent[-1]
+ids = {x.get("kretaAzonosito") for x in sent.get("recipients", [])}
+ok(len(sent.get("recipients", [])) == 2 and ids == {111, 115},
+   f"a payloadban mindkét címzett: {sent.get('recipients')}")
+audit = db("SELECT * FROM uzenet_kuldes WHERE targy='Több címzett'")
+ok(len(audit) == 1 and audit[0]["cimzett_nev"] == "Tanár A, Tanár C",
+   f"az audit a címzetteket egy sorba írja: {dict(audit[0]) if audit else '-'}")
+fakes["Első Gyerek"].egy_cimzett = True
+r = client.post("/api/uzenetek/kuldes", json=ketto)
+ok(r.status_code == 400, f"egy címzettnél két címzett -> 400 ({r.status_code})")
+ok(len(fakes["Első Gyerek"].sent) == 2, "a 400 után nem indult új küldés")
+
 print("\n6) Napi korlát elfogyva -> 429 + korlát-audit")
 fakes["Első Gyerek"].meg_ma = 0
 r = client.post("/api/uzenetek/kuldes", json={
@@ -195,7 +223,7 @@ r = client.post("/api/uzenetek/kuldes", json={
     "kreta_azonosito": 111, "targy": "Teszt", "szoveg": "Szöveg",
     "megerosites": True})
 ok(r.status_code == 429, f"korlát -> 429 ({r.status_code})")
-ok(len(fakes["Első Gyerek"].sent) == 1, "nem indult új küldés")
+ok(len(fakes["Első Gyerek"].sent) == 2, "nem indult új küldés")
 korlat_rows = db("SELECT * FROM uzenet_kuldes WHERE statusz='korlat'")
 ok(len(korlat_rows) == 1, "a korlátos próbát is naplózza")
 

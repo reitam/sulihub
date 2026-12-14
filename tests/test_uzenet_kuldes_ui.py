@@ -192,8 +192,16 @@ try:
         print("\n4) Vissza az első gyerekre + megerősítés + küldés")
         page.select_option("#ujUzenetDiak", "Első Gyerek")
         page.wait_for_function("() => document.querySelector('#ujUzenetKorlat').innerText.indexOf('2') >= 0", timeout=10000)
-        page.wait_for_function("() => !document.querySelector('#btnUjUzenetTovabb').disabled", timeout=10000)
+        page.wait_for_function("() => !document.querySelector('#btnUjUzenetCimzettHozzaad').disabled", timeout=10000)
         page.select_option("#ujUzenetCimzett", "111")
+        ok(page.is_disabled("#btnUjUzenetTovabb"),
+           "a Tovább a Hozzáadás előtt letiltva")
+        page.click("#btnUjUzenetCimzettHozzaad")
+        page.wait_for_function(
+            "() => document.querySelector('#ujUzenetKivalasztott').innerText.indexOf('Tanár A') >= 0",
+            timeout=5000)
+        ok(not page.is_disabled("#btnUjUzenetTovabb"),
+           "a Hozzáadás után a Tovább engedélyezve")
         page.fill("#ujUzenetTargy", "Böngészős teszt tárgy")
         page.fill("#ujUzenetSzoveg", "Böngészős teszt szöveg")
         page.set_input_files("#ujUzenetCsatolmany", str(work / "proba.png"))
@@ -212,7 +220,10 @@ try:
         ok(len(elkuldott) == 1, f"egy küldés ment el: {len(elkuldott)}")
         if elkuldott:
             body = elkuldott[0]
-            ok(body.get("diak") == "Első Gyerek" and body.get("kreta_azonosito") == 111,
+            cimzettek = body.get("cimzettek") or []
+            ok(body.get("diak") == "Első Gyerek" and len(cimzettek) == 1
+               and cimzettek[0].get("kreta_azonosito") == 111
+               and cimzettek[0].get("kategoria") == "TANAROK",
                f"a payload gyereke/címzettje: {body}")
             ok(body.get("targy") == "Böngészős teszt tárgy"
                and body.get("szoveg") == "Böngészős teszt szöveg",
