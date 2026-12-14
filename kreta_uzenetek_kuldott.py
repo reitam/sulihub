@@ -71,6 +71,7 @@ def ensure_schema(conn) -> None:
             szoveg TEXT,
             statusz TEXT,
             csatolmany_nev TEXT,
+            csatolmany_id TEXT,
             csatolmany_utvonal TEXT,
             csatolmany_proba INTEGER DEFAULT 0,
             torolt INTEGER DEFAULT 0,
@@ -81,6 +82,11 @@ def ensure_schema(conn) -> None:
             UNIQUE(diak_nev, posta_id)
         )
     """)
+    # A már v15-tel létrehozott tábláknál idempotens oszlop-hozzáadás.
+    kuldott_columns = _table_columns(conn, KULDOTT_TABLE)
+    if "csatolmany_id" not in kuldott_columns:
+        cur.execute(f"ALTER TABLE {KULDOTT_TABLE} ADD COLUMN csatolmany_id TEXT")
+        print(f"[Migráció] '{KULDOTT_TABLE}.csatolmany_id' oszlop hozzáadva.")
     cur.execute("CREATE INDEX IF NOT EXISTS idx_uzenetek_diak_uzenet_id"
                 " ON uzenetek(diak_nev, uzenet_id)")
     cur.execute("CREATE INDEX IF NOT EXISTS idx_uzenetek_diak_beszelgetes"
@@ -167,6 +173,8 @@ def _row_message(row, forras: str) -> dict:
         "szoveg": row["szoveg"] if "szoveg" in keys else "",
         "statusz": _load_json(row["statusz"] if "statusz" in keys else "", {}),
         "csatolmany_nev": (row["csatolmany_nev"] if "csatolmany_nev" in keys else ""),
+        "csatolmany_id": (str(row["csatolmany_id"] or "")
+                          if "csatolmany_id" in keys else ""),
         "csatolmany_utvonal": (row["csatolmany_utvonal"]
                                if "csatolmany_utvonal" in keys else ""),
         "torolt": bool(row["torolt"]) if "torolt" in keys else False,
@@ -367,6 +375,11 @@ def sync_sent(diak_nev: str, items, client=None, max_detail=10) -> int:
             torolve = (datetime.now().strftime("%Y-%m-%d %H:%M:%S")
                        if torolt and (existing is None or not existing["torolve_eszlelve"])
                        else (existing["torolve_eszlelve"] if existing else None))
+            csatolmanyok = item.get("csatolmanyok") or []
+            csatolmany_id = str(item.get("csatolmany_id") or "")
+            if (not csatolmany_id and csatolmanyok
+                    and isinstance(csatolmanyok[0], dict)):
+                csatolmany_id = str(csatolmanyok[0].get("azonosito") or "")
             values = (
                 uzenet,
                 str(item.get("elozo_uzenet_id") or ""),
@@ -378,6 +391,7 @@ def sync_sent(diak_nev: str, items, client=None, max_detail=10) -> int:
                 szoveg,
                 _json_text(statusz),
                 str(item.get("csatolmany_nev") or ""),
+                csatolmany_id,
                 str(item.get("csatolmany_utvonal") or ""),
                 torolt,
                 torolve,
@@ -389,9 +403,9 @@ def sync_sent(diak_nev: str, items, client=None, max_detail=10) -> int:
                     f"INSERT INTO {KULDOTT_TABLE}"
                     " (diak_nev, posta_id, uzenet_id, elozo_uzenet_id, beszelgetes_id,"
                     "  felado, cimzettlista, targy, idopont, szoveg, statusz,"
-                    "  csatolmany_nev, csatolmany_utvonal, torolt, torolve_eszlelve,"
-                    "  tanev, tanev_forras, irany, letrehozva)"
-                    " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,"
+                    "  csatolmany_nev, csatolmany_id, csatolmany_utvonal, torolt,"
+                    "  torolve_eszlelve, tanev, tanev_forras, irany, letrehozva)"
+                    " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,"
                     "         'ELKULDOTT', ?)",
                     (diak_nev, posta, *values,
                      datetime.now().strftime("%Y-%m-%d %H:%M:%S")))
@@ -402,7 +416,8 @@ def sync_sent(diak_nev: str, items, client=None, max_detail=10) -> int:
                     "  posta_id = ?, uzenet_id = ?, elozo_uzenet_id = ?,"
                     "  beszelgetes_id = ?, felado = ?, cimzettlista = ?, targy = ?,"
                     "  idopont = ?, szoveg = ?, statusz = ?, csatolmany_nev = ?,"
-                    "  csatolmany_utvonal = ?, torolt = ?, torolve_eszlelve = ?,"
+                    "  csatolmany_id = ?, csatolmany_utvonal = ?, torolt = ?,"
+                    "  torolve_eszlelve = ?,"
                     "  tanev = ?, tanev_forras = ?, irany = 'ELKULDOTT'"
                     " WHERE id = ?",
                     (posta, *values, existing["id"]))

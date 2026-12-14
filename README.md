@@ -182,8 +182,9 @@ a saját szerveren maradnak.
   Elküldött mappáját mutatja (a töröltek külön kapcsolóval), és a válaszokat a
   KRÉTA explicit `beszelgetesAzonosito` / `elozoUzenetAzonosito` mezői alapján
   **beszélgetés-láncba** fűzi: a tárgy mellett „N válasz” jelzés, a megnyitott
-  beszélgetésben buborékos, időrendes lánc. A SuliHubból küldött üzenet a
-  következő szinkron után jelenik meg itt; válaszküldés még nincs.
+  beszélgetésben buborékos, időrendes lánc. Az elküldött csatolmány a listában
+  és a threadben **kattintható**, a KRÉTA-ból töltődik le. A SuliHubból küldött
+  üzenet a következő szinkron után jelenik meg itt; válaszküldés még nincs.
 - **Új üzenet** küldése a felületről (**csak szülői szintű fiókkal**: `szulo`/`admin`;
   a `gyerek` szerep 403-at kap, és a gomb sem látszik; nyitott módban a helyi
   felhasználó küldhet). A címzettek **gyerekenként** a saját KRÉTA-fiókból jönnek:

@@ -1309,4 +1309,5 @@ def normalize_sent_message(item: dict) -> dict:
     csatolmanyok = data.get("csatolmanyok") or []
     if csatolmanyok and isinstance(csatolmanyok[0], dict):
         data["csatolmany_nev"] = str(csatolmanyok[0].get("fajlNev") or "")
+        data["csatolmany_id"] = str(csatolmanyok[0].get("azonosito") or "")
     return data

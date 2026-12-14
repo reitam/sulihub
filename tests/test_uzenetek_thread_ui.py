@@ -60,18 +60,18 @@ conn.execute(
 conn.executemany(
     "INSERT INTO uzenetek_kuldott (diak_nev, irany, posta_id, uzenet_id,"
     " elozo_uzenet_id, beszelgetes_id, felado, cimzettlista, targy, idopont,"
-    " szoveg, statusz, torolt, letrehozva)"
-    " VALUES (?, 'ELKULDOTT', ?, ?, ?, ?, 'Szülő', ?, ?, ?, ?, ?, ?, ?)",
+    " szoveg, statusz, csatolmany_nev, csatolmany_id, torolt, letrehozva)"
+    " VALUES (?, 'ELKULDOTT', ?, ?, ?, ?, 'Szülő', ?, ?, ?, ?, ?, ?, ?, ?, ?)",
     [
         ("Első Gyerek", "90000", "500", "", "", '[{"nev": "Tanár Válasz"}]',
          "Teszt szál", "2026. 11. 10. 7:43", "A kimenő szövege.",
-         '{"nev": "Kiküldve"}', 0, "2026-11-10 07:43:21"),
+         '{"nev": "Kiküldve"}', "proba.pdf", "777", 0, "2026-11-10 07:43:21"),
         ("Első Gyerek", "90002", "502", "", "", '[{"nev": "Törölt Tanár"}]',
          "Törölt teszt", "2026. 02. 01. 9:00", "Törölt szöveg.",
-         '{"nev": "Kiküldve"}', 1, "2026-02-01 09:00:00"),
+         '{"nev": "Kiküldve"}', "", "", 1, "2026-02-01 09:00:00"),
         ("Első Gyerek", "90003", "503", "999", "999", '[{"nev": "Ismeretlen"}]',
          "Válasz: ismeretlen", "2026. 03. 01. 9:00", "Hiányzó gyökér.",
-         '{"nev": "Kiküldve"}', 0, "2026-03-01 09:00:00"),
+         '{"nev": "Kiküldve"}', "", "", 0, "2026-03-01 09:00:00"),
     ],
 )
 conn.commit()
@@ -136,6 +136,9 @@ try:
         ok(any("1 válasz" in x for x in sorok), "a válaszos sor badge-et kap")
         badge = page.query_selector("#uzenetekKuldottTable .badge.bg-info")
         ok(badge is not None and badge.is_visible(), "a válasz-badge látható")
+        csat_link = page.query_selector(
+            "#uzenetekKuldottTable a[href*='/api/uzenetek/elkuldott/csatolmany']")
+        ok(csat_link is not None, "az elküldött csatolmány kattintható a listában")
 
         print("\n3) Thread megnyitása az elküldött sorból")
         page.click("#uzenetekKuldottTable tbody tr:first-child .btn-thread-msg")
@@ -146,6 +149,9 @@ try:
            f"a thread tartalmazza a kimenőt és a választ: {thread[:200]!r}")
         ok(len(page.query_selector_all("#beszelgetesLista > div")) == 2,
            "két buborék (elküldött + válasz)")
+        thread_csat = page.query_selector(
+            "#beszelgetesLista a[href*='/api/uzenetek/elkuldott/csatolmany']")
+        ok(thread_csat is not None, "a threadben is kattintható a csatolmány")
         ok("hianyzo" not in page.get_attribute("#beszelgetesHianyzo", "class") or
            "d-none" in page.get_attribute("#beszelgetesHianyzo", "class"),
            "a meglévő gyökérnél nincs hiányzó-jelzés")

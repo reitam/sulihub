@@ -12,8 +12,9 @@ import os
 import re
 import sqlite3
 from datetime import date, datetime, timedelta
+from urllib.parse import quote
 
-from flask import jsonify, request
+from flask import Response, jsonify, request
 from werkzeug.exceptions import Forbidden
 
 import kreta_api
@@ -453,6 +454,63 @@ def api_uzenet_kuldes():
         })
     finally:
         client.close()
+
+
+@bp.route("/api/uzenetek/elkuldott/csatolmany")
+def api_uzenet_kuldott_csatolmany():
+    """Egy elküldött üzenet csatolmányának letöltése (#197).
+
+    A fájl nem kerül a helyi data kötetre: a KRÉTA-ból a tokenes klienssel
+    streameljük. Csak olyan csatolmány-ID fogadható el, amely egy helyi
+    elküldött sorhoz tartozik (nem lehet tetszőleges KRÉTA-ID-t kérni).
+    """
+    _szulo_ellenorzes()
+    diak = diak_szuro(request.args.get("diak", ""))
+    if not diak:
+        return jsonify({"status": "error", "message": "Válassz gyermeket."}), 400
+    biztos_diak(diak)
+    try:
+        att_id = int(request.args.get("id", ""))
+    except (TypeError, ValueError):
+        return jsonify({"status": "error", "message": "Hibás csatolmány-azonosító."}), 400
+    conn = get_db_connection()
+    try:
+        kreta_uzenetek_kuldott.ensure_schema(conn)
+        row = conn.execute(
+            "SELECT csatolmany_nev FROM uzenetek_kuldott"
+            " WHERE diak_nev = ? AND csatolmany_id = ?",
+            (diak, str(att_id))).fetchone()
+    except sqlite3.Error as exc:
+        return jsonify({"status": "error", "message": str(exc)}), 500
+    finally:
+        conn.close()
+    if row is None:
+        return jsonify({"status": "error",
+                        "message": "A csatolmány nem található."}), 404
+    student = _student_for(diak)
+    if student is None:
+        return jsonify({"status": "error",
+                        "message": "A gyermekhez nincs aktív KRÉTA-fiók."}), 404
+    client = _client_for(student)
+    try:
+        tartalom, content_type = client.download_attachment(att_id)
+    except Exception as exc:  # noqa: BLE001
+        return jsonify({"status": "error",
+                        "message": f"A csatolmány letöltése nem sikerült: {exc}"}), 502
+    finally:
+        client.close()
+    fajlnev = safe_fajlnev(str(row["csatolmany_nev"] or f"csatolmany_{att_id}"))
+    ctype = content_type or "application/octet-stream"
+    inline = ctype.startswith(("application/pdf", "image/"))
+    return Response(
+        tartalom,
+        mimetype=ctype,
+        headers={
+            "Content-Disposition": (
+                f"{'inline' if inline else 'attachment'}; "
+                f"filename*=UTF-8''{quote(fajlnev)}"),
+            "Cache-Control": "private, max-age=0",
+        })
 
 
 @bp.route("/api/uzenetek/elkuldott")

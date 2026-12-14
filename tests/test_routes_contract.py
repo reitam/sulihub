@@ -79,6 +79,7 @@ EXPECTED_RULES = [
     ("/api/uzenetek/cimzettek/frissites", ["POST"]),
     ("/api/uzenetek/csatolmany", ["POST"]),
     ("/api/uzenetek/elkuldott", ["GET"]),
+    ("/api/uzenetek/elkuldott/csatolmany", ["GET"]),
     ("/api/uzenetek/korlat", ["GET"]),
     ("/api/uzenetek/kuldes", ["POST"]),
     ("/api/uzenetek/kuldott", ["GET"]),

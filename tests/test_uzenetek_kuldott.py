@@ -86,6 +86,8 @@ items = [
      "cimzettlista": [{"nev": "Tanár Válasz", "kretaAzonosito": 1}],
      "targy": "Hiányzás", "idopont": "2026. 11. 10. 7:43",
      "szoveg": "Elküldött szöveg", "statusz": {"nev": "Kiküldve"},
+     "csatolmany_nev": "proba.pdf",
+     "csatolmanyok": [{"azonosito": 777, "fajlNev": "proba.pdf"}],
      "torolt": False},
     {"posta_id": "90001", "uzenet_id": "501", "elozo_uzenet_id": "490",
      "beszelgetes_id": "490", "felado": "Szülő",
@@ -110,6 +112,9 @@ ok(len(rows) == 3, f"törölt nélkül 3 sor: {len(rows)}")
 ok(any(r["uzenet_id"] == "500" and r["valasz_db"] == 1
        and r["beszelgetes_db"] == 2 for r in rows),
    "az eredeti elküldöttnél 1 válasz / 2-es thread")
+ok(any(r["uzenet_id"] == "500" and r["csatolmany_id"] == "777"
+       and r["csatolmany_nev"] == "proba.pdf" for r in rows),
+   "az elküldött csatolmány ID-je és neve is mentve")
 ok(any(r["uzenet_id"] == "501" and r["hianyzo_gyoker"] is False for r in rows),
    "a meglévő gyökerű elküldött válasz nem hiányzó")
 ok(any(r["uzenet_id"] == "503" and r["hianyzo_gyoker"] is True for r in rows),
@@ -125,8 +130,9 @@ ok(thread and len(thread["uzenetek"]) == 2 and not thread["hianyzo_gyoker"],
    f"az eredeti szál 2 üzenet: {thread}")
 if thread:
     ok(thread["uzenetek"][0]["uzenet_id"] == "500"
+       and thread["uzenetek"][0]["csatolmany_id"] == "777"
        and thread["uzenetek"][1]["uzenet_id"] == "510",
-       "a szál időrendben: elküldött -> beérkezett válasz")
+       "a szál időrendben: elküldött (csatolmánnyal) -> beérkezett válasz")
 sent_reply = next(r for r in rows if r["uzenet_id"] == "501")
 thread2 = u.thread_of(conn, "Teszt", "kuldott", sent_reply["id"])
 ok(thread2 and len(thread2["uzenetek"]) == 2
