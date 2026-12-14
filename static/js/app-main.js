@@ -509,8 +509,15 @@ $(document).ready(function() {
                     render: function(data, type, row) {
                         if (!data) return '-';
                         const safe = escapeHtml(data);
-                        if (row.csatolmany_id) {
-                            const href = `/api/uzenetek/elkuldott/csatolmany?diak=${encodeURIComponent(row.diak_nev || '')}&id=${encodeURIComponent(row.csatolmany_id)}`;
+                        let href = '';
+                        if (row.csatolmany_utvonal) {
+                            const utvonal = String(row.csatolmany_utvonal).split('/')
+                                .map(encodeURIComponent).join('/');
+                            href = `/static/csatolmanyok/${utvonal}`;
+                        } else if (row.csatolmany_id) {
+                            href = `/api/uzenetek/elkuldott/csatolmany?diak=${encodeURIComponent(row.diak_nev || '')}&id=${encodeURIComponent(row.csatolmany_id)}`;
+                        }
+                        if (href) {
                             return `<a class="badge bg-primary cell-truncate text-decoration-none"` +
                                    ` title="${safe}" target="_blank" rel="noopener" href="${href}">` +
                                    `<i class="fa-solid fa-paperclip me-1"></i>${safe}</a>`;
@@ -567,16 +574,20 @@ $(document).ready(function() {
                         ? '<span class="badge bg-secondary ms-1">Törölve</span>' : '';
                     let csat = '';
                     if (m.csatolmany_nev) {
-                        if (kuldott && m.csatolmany_id) {
-                            const href = `/api/uzenetek/elkuldott/csatolmany?diak=${encodeURIComponent(m.diak_nev || '')}&id=${encodeURIComponent(m.csatolmany_id)}`;
-                            csat = `<div class="small mt-1"><a class="text-white text-decoration-underline"` +
-                                   ` target="_blank" rel="noopener" href="${href}">` +
-                                   `<i class="fa-solid fa-paperclip me-1"></i>${escapeHtml(m.csatolmany_nev)}</a></div>`;
-                        } else if (!kuldott && m.csatolmany_utvonal) {
+                        let csatHref = '';
+                        if (m.csatolmany_utvonal) {
                             const utvonal = String(m.csatolmany_utvonal).split('/')
                                 .map(encodeURIComponent).join('/');
-                            csat = `<div class="small mt-1"><a class="text-decoration-none"` +
-                                   ` target="_blank" rel="noopener" href="/static/csatolmanyok/${utvonal}">` +
+                            csatHref = `/static/csatolmanyok/${utvonal}`;
+                        } else if (kuldott && m.csatolmany_id) {
+                            csatHref = `/api/uzenetek/elkuldott/csatolmany?diak=${encodeURIComponent(m.diak_nev || '')}&id=${encodeURIComponent(m.csatolmany_id)}`;
+                        }
+                        if (csatHref) {
+                            const linkClass = kuldott
+                                ? 'text-white text-decoration-underline'
+                                : 'text-decoration-none';
+                            csat = `<div class="small mt-1"><a class="${linkClass}"` +
+                                   ` target="_blank" rel="noopener" href="${csatHref}">` +
                                    `<i class="fa-solid fa-paperclip me-1"></i>${escapeHtml(m.csatolmany_nev)}</a></div>`;
                         } else {
                             csat = `<div class="small mt-1"><i class="fa-solid fa-paperclip me-1"></i>` +

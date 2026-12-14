@@ -182,12 +182,15 @@ a saját szerveren maradnak.
   Elküldött mappáját mutatja (a töröltek külön kapcsolóval), és a válaszokat a
   KRÉTA explicit `beszelgetesAzonosito` / `elozoUzenetAzonosito` mezői alapján
   **beszélgetés-láncba** fűzi: a tárgy mellett „N válasz” jelzés, a megnyitott
-  beszélgetésben buborékos, időrendes lánc. Az elküldött csatolmány a listában
-  és a threadben **kattintható**, a KRÉTA-ból töltődik le. A SuliHubból küldött
-  üzenet a következő szinkron után jelenik meg itt; válaszküldés még nincs.
+  beszélgetésben buborékos, időrendes lánc. Az elküldött csatolmányt a szinkron
+  a **data kötetre tölti** (mint a beérkezetteket), a listában és a threadben
+  onnan nyitható meg. A SuliHubból küldött üzenet a következő szinkron után
+  jelenik meg itt; válaszküldés még nincs.
 - **Új üzenet** küldése a felületről (**csak szülői szintű fiókkal**: `szulo`/`admin`;
   a `gyerek` szerep 403-at kap, és a gomb sem látszik; nyitott módban a helyi
-  felhasználó küldhet). A címzettek **gyerekenként** a saját KRÉTA-fiókból jönnek:
+  felhasználó küldhet; **profil-módban gyerek profilnál az Új üzenet gomb
+  rejtve**, a küldéshez válts Szülői nézetre). A címzettek **gyerekenként** a
+  saját KRÉTA-fiókból jönnek:
   Tanárok, Osztályfőnökök, Igazgatóság, Adminisztrátorok. A címzettlista
   **cache-elve** van (heti frissítés + kézi „Címzettek frissítése”).
 - A KRÉTA **iskola-szintű korlátját** a felület a kiválasztott gyereknél kiírja

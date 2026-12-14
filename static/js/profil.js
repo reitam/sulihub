@@ -137,9 +137,17 @@
         });
     }
 
+    function setUjUzenet(nev) {
+        // Profil-módban a gyerek profil csak adatnézet: a szülői küldéshez
+        // váltson Szülői nézetre. Fiók-módban ezt a szerver/template kezeli.
+        const btn = document.getElementById('btnUjUzenet');
+        if (btn) btn.classList.toggle('d-none', !!nev);
+    }
+
     function apply(nev, ertesit) {
         aktiv = nev || '';
         document.body.dataset.profil = aktiv;
+        setUjUzenet(aktiv);
         setSelects(aktiv);
         setChips(aktiv);
         setLock(aktiv);

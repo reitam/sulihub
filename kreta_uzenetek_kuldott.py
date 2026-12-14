@@ -17,12 +17,13 @@ szálak maradnak.
 from __future__ import annotations
 
 import json
+import os
 import sqlite3
 from datetime import datetime
 
 import kreta_tanev
-from kreta_api import message_body_from_detail
-from kreta_paths import DB_FILE
+from kreta_api import message_body_from_detail, safe_fajlnev
+from kreta_paths import CSATOLMANYOK_DIR, DB_FILE
 
 KULDOTT_TABLE = "uzenetek_kuldott"
 
@@ -329,7 +330,35 @@ def received_annotations(conn, diak_nev: str | None, rows) -> dict:
     return result
 
 
-def sync_sent(diak_nev: str, items, client=None, max_detail=10) -> int:
+def _unique_path(path: str) -> str:
+    """Létező fájlnevet nem ír felül: `nev.pdf` -> `nev (2).pdf`."""
+    if not os.path.exists(path):
+        return path
+    stem, ext = os.path.splitext(path)
+    index = 2
+    while os.path.exists(f"{stem} ({index}){ext}"):
+        index += 1
+    return f"{stem} ({index}){ext}"
+
+
+def _save_attachment(diak_nev: str, filename: str, content: bytes):
+    """Az elküldött csatolmány helyi mentése a data kötetre.
+
+    A beérkezett mellékletekhez hasonlóan a
+    `CSATOLMANYOK_DIR/<diák>/kuldott/` alá kerül; a DB-be a könyvtárhoz
+    viszonyított relatív út megy. Visszaad: `(mentett_név, relatív_út)`.
+    """
+    target_dir = os.path.join(CSATOLMANYOK_DIR, diak_nev.replace(" ", "_"), "kuldott")
+    os.makedirs(target_dir, exist_ok=True)
+    path = _unique_path(os.path.join(target_dir, safe_fajlnev(filename)))
+    with open(path, "wb") as handle:
+        handle.write(content)
+    return (os.path.basename(path),
+            os.path.relpath(path, CSATOLMANYOK_DIR).replace("\\", "/"))
+
+
+def sync_sent(diak_nev: str, items, client=None, max_detail=10,
+              max_attachments=5) -> int:
     """Az elküldött üzenetek UPSERT-je (a KRÉTA a legfőbb adatforrás)."""
     if not items:
         return 0
@@ -339,6 +368,7 @@ def sync_sent(diak_nev: str, items, client=None, max_detail=10) -> int:
         ensure_schema(conn)
         uj = 0
         detail_db = 0
+        attachment_db = 0
         for item in items:
             posta = str(item.get("posta_id") or "").strip()
             if not posta:
@@ -380,6 +410,34 @@ def sync_sent(diak_nev: str, items, client=None, max_detail=10) -> int:
             if (not csatolmany_id and csatolmanyok
                     and isinstance(csatolmanyok[0], dict)):
                 csatolmany_id = str(csatolmanyok[0].get("azonosito") or "")
+            csatolmany_nev = str(item.get("csatolmany_nev") or "")
+            csatolmany_utvonal = str(item.get("csatolmany_utvonal") or "")
+            csatolmany_proba = 0
+            if existing is not None:
+                csatolmany_utvonal = (str(existing["csatolmany_utvonal"] or "")
+                                      or csatolmany_utvonal)
+                csatolmany_proba = int(existing["csatolmany_proba"] or 0)
+            if existing is not None and csatolmany_utvonal:
+                if os.path.exists(os.path.join(CSATOLMANYOK_DIR, csatolmany_utvonal)):
+                    csatolmany_nev = (str(existing["csatolmany_nev"] or "")
+                                      or csatolmany_nev)
+                else:
+                    csatolmany_utvonal = ""  # eltűnt fájl -> újra letöltjük
+            if (client is not None and csatolmany_id
+                    and attachment_db < max_attachments
+                    and csatolmany_proba < 3
+                    and (not csatolmany_utvonal
+                         or not os.path.exists(os.path.join(
+                             CSATOLMANYOK_DIR, csatolmany_utvonal)))):
+                try:
+                    content, _ctype = client.download_attachment(int(csatolmany_id))
+                    csatolmany_nev, csatolmany_utvonal = _save_attachment(
+                        diak_nev, csatolmany_nev or f"csatolmany_{csatolmany_id}",
+                        content)
+                    csatolmany_proba = 0
+                    attachment_db += 1
+                except Exception:  # noqa: BLE001 — a lista adataival is menthető
+                    csatolmany_proba = min(3, csatolmany_proba + 1)
             values = (
                 uzenet,
                 str(item.get("elozo_uzenet_id") or ""),
@@ -390,9 +448,10 @@ def sync_sent(diak_nev: str, items, client=None, max_detail=10) -> int:
                 idopont,
                 szoveg,
                 _json_text(statusz),
-                str(item.get("csatolmany_nev") or ""),
+                csatolmany_nev,
                 csatolmany_id,
-                str(item.get("csatolmany_utvonal") or ""),
+                csatolmany_utvonal,
+                csatolmany_proba,
                 torolt,
                 torolve,
                 tanev,
@@ -403,9 +462,10 @@ def sync_sent(diak_nev: str, items, client=None, max_detail=10) -> int:
                     f"INSERT INTO {KULDOTT_TABLE}"
                     " (diak_nev, posta_id, uzenet_id, elozo_uzenet_id, beszelgetes_id,"
                     "  felado, cimzettlista, targy, idopont, szoveg, statusz,"
-                    "  csatolmany_nev, csatolmany_id, csatolmany_utvonal, torolt,"
-                    "  torolve_eszlelve, tanev, tanev_forras, irany, letrehozva)"
-                    " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,"
+                    "  csatolmany_nev, csatolmany_id, csatolmany_utvonal,"
+                    "  csatolmany_proba, torolt, torolve_eszlelve, tanev,"
+                    "  tanev_forras, irany, letrehozva)"
+                    " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,"
                     "         'ELKULDOTT', ?)",
                     (diak_nev, posta, *values,
                      datetime.now().strftime("%Y-%m-%d %H:%M:%S")))
@@ -416,8 +476,8 @@ def sync_sent(diak_nev: str, items, client=None, max_detail=10) -> int:
                     "  posta_id = ?, uzenet_id = ?, elozo_uzenet_id = ?,"
                     "  beszelgetes_id = ?, felado = ?, cimzettlista = ?, targy = ?,"
                     "  idopont = ?, szoveg = ?, statusz = ?, csatolmany_nev = ?,"
-                    "  csatolmany_id = ?, csatolmany_utvonal = ?, torolt = ?,"
-                    "  torolve_eszlelve = ?,"
+                    "  csatolmany_id = ?, csatolmany_utvonal = ?,"
+                    "  csatolmany_proba = ?, torolt = ?, torolve_eszlelve = ?,"
                     "  tanev = ?, tanev_forras = ?, irany = 'ELKULDOTT'"
                     " WHERE id = ?",
                     (posta, *values, existing["id"]))

@@ -80,6 +80,14 @@ INSERT INTO uzenetek
 """)
 conn.commit()
 
+class FakeClient:
+    def fetch_message_detail(self, posta):
+        return {}
+
+    def download_attachment(self, attachment_id):
+        return b"%PDF-1.4\nteszt", "application/pdf"
+
+
 print("\n2) Elküldött sync: UPSERT + thread-mezők")
 items = [
     {"posta_id": "90000", "uzenet_id": "500", "felado": "Szülő",
@@ -105,16 +113,20 @@ items = [
      "targy": "Válasz: ismeretlen szál", "idopont": "2026. 03. 01. 9:00",
      "szoveg": "Hiányzó gyökér", "torolt": False},
 ]
-ok(u.sync_sent("Teszt", items) == 4, "4 elküldött sor mentve")
-ok(u.sync_sent("Teszt", items) == 0, "a második sync nem duplikál")
+fake = FakeClient()
+ok(u.sync_sent("Teszt", items, client=fake) == 4, "4 elküldött sor mentve")
+ok(u.sync_sent("Teszt", items, client=fake) == 0, "a második sync nem duplikál")
 rows = u.sent_rows(conn, "Teszt")
 ok(len(rows) == 3, f"törölt nélkül 3 sor: {len(rows)}")
 ok(any(r["uzenet_id"] == "500" and r["valasz_db"] == 1
        and r["beszelgetes_db"] == 2 for r in rows),
    "az eredeti elküldöttnél 1 válasz / 2-es thread")
 ok(any(r["uzenet_id"] == "500" and r["csatolmany_id"] == "777"
-       and r["csatolmany_nev"] == "proba.pdf" for r in rows),
-   "az elküldött csatolmány ID-je és neve is mentve")
+       and r["csatolmany_nev"] == "proba.pdf"
+       and r["csatolmany_utvonal"] == "Teszt/kuldott/proba.pdf" for r in rows),
+   "az elküldött csatolmány ID-je, neve és helyi útja is mentve")
+ok((work / "csat" / "Teszt" / "kuldott" / "proba.pdf").exists(),
+   "az elküldött csatolmány a data kötetre került")
 ok(any(r["uzenet_id"] == "501" and r["hianyzo_gyoker"] is False for r in rows),
    "a meglévő gyökerű elküldött válasz nem hiányzó")
 ok(any(r["uzenet_id"] == "503" and r["hianyzo_gyoker"] is True for r in rows),

@@ -195,6 +195,10 @@ try:
             nev = await page.evaluate(
                 "() => (document.getElementById('profilNev') || {}).innerText || ''")
             ok(nev == "Első Gyerek", f"a fejléc-gombon látszik a profil neve (#169): {nev!r}")
+            gomb_rejtve = await page.evaluate(
+                "() => { const b = document.getElementById('btnUjUzenet');"
+                " return !!b && b.classList.contains('d-none'); }")
+            ok(gomb_rejtve, "gyerek profilnál az Új üzenet gomb rejtve")
             zar = await page.evaluate("""() => {
                 const ids = ['filterDiak', 'hianyzasFilterDiak', 'orarendFilterDiak',
                              'naptarFilterDiak', 'uzenetFilterDiak', 'rewardFilterDiak',
@@ -242,6 +246,10 @@ try:
             nev = await page.evaluate(
                 "() => (document.getElementById('profilNev') || {}).innerText || ''")
             ok(nev == "Szülői nézet", f"a fejléc-gombon a szülői nézet neve: {nev!r}")
+            gomb_lathato = await page.evaluate(
+                "() => { const b = document.getElementById('btnUjUzenet');"
+                " return !!b && !b.classList.contains('d-none'); }")
+            ok(gomb_lathato, "szülői nézetben az Új üzenet gomb újra látszik")
             zar = await page.evaluate("""() => {
                 const ids = ['filterDiak', 'hianyzasFilterDiak', 'orarendFilterDiak',
                              'naptarFilterDiak', 'uzenetFilterDiak', 'rewardFilterDiak',
