@@ -1498,7 +1498,14 @@ def _update_sync_health(status, failed_students, logs_text="", sources=None):
 
 
 def _maybe_notify_stale(cfg):
-    """Ha túl régi az utolsó futás, egyszer riasztunk (legfeljebb 6 óránként)."""
+    """Ha túl régi az utolsó futás, egyszer riasztunk (legfeljebb 6 óránként).
+
+    Kikapcsolt ütemezőnél (`enabled=False`) nem riasztunk: ilyenkor szándékosan
+    nincs automatikus frissítés, és a preview/teszt példányok (élő configból
+    örökölt ntfy-témával) sem küldhetnek téves „elavult adatok" push-t.
+    """
+    if not cfg.get("enabled", True):
+        return False
     stale_hours = cfg.get("stale_alert_hours", 12)
     if not stale_hours or stale_hours <= 0 or not ntfy_topic():
         return False

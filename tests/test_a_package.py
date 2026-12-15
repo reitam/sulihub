@@ -205,6 +205,9 @@ _conn.commit(); _conn.close()
 _rid = kreta.record_run_start("manual", (now - kreta.timedelta(hours=13)).strftime(kreta.SCHEDULER_TS_FMT))
 kreta.record_run_finish(_rid, "done")
 cfg = {"stale_alert_hours": 12}
+ok(kreta._maybe_notify_stale({"stale_alert_hours": 12, "enabled": False}) is False,
+   "kikapcsolt ütemezőnél nincs elavult-riasztás")
+ok(not sent, "kikapcsolt ütemezőnél nem ment push")
 ok(kreta._maybe_notify_stale(cfg) is True, "13 órás adat + 12 órás küszöb -> riaszt")
 time.sleep(0.4)
 ok(len(sent) == 1, "riasztás elment")

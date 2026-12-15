@@ -311,7 +311,7 @@ a fő elemek a képernyőn belül vannak, a táblázat összecsukott, a státusz
 | Sikeres szinkron új információ nélkül | **nincs értesítés** (a fejléc státuszsávja és a Rendszernapló mutatja) |
 | Részleges hiba | „részleges hiba", a hibás diák(ok) és az új adatok részletei — egy üzenet |
 | Hiba | „HIBA", magas prioritás; token-lejárat / ismétlődő hiba esetén a health-riasztás **ugyanebben az egy** üzenetben |
-| Elavult adat (12 óránál régebbi) | „elavult adatok", max. 6 óránként egyszer |
+| Elavult adat (12 óránál régebbi, bekapcsolt ütemezőnél) | „elavult adatok", max. 6 óránként egyszer |
 | Leállított futás | nincs értesítés (szándékosan) |
 
 Az értesítések az **ntfy** szolgáltatáson keresztül mennek a telefonra. **Futásonként
