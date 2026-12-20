@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| **Dokumentum verziója** | 1.41 |
-| **A rendszer verziója** | v2.16.0 |
-| **Utolsó frissítés** | 2026-12-14 |
+| **Dokumentum verziója** | 1.42 |
+| **A rendszer verziója** | v2.17.0 |
+| **Utolsó frissítés** | 2026-12-20 |
 
 ---
 
