@@ -1497,27 +1497,36 @@ def _update_sync_health(status, failed_students, logs_text="", sources=None):
     return data
 
 
-def _maybe_notify_stale(cfg):
+def _maybe_notify_stale(cfg, now=None):
     """Ha túl régi az utolsó futás, egyszer riasztunk (legfeljebb 6 óránként).
 
     Kikapcsolt ütemezőnél (`enabled=False`) nem riasztunk: ilyenkor szándékosan
     nincs automatikus frissítés, és a preview/teszt példányok (élő configból
     örökölt ntfy-témával) sem küldhetnek téves „elavult adatok" push-t.
+    Aktív **szinkron-szünet** alatt szintén nincs riasztás (a rendszeres
+    automatikus futás szándékosan kimarad; a napi biztonsági szinkron külön
+    megy), és futó szinkron közben sem riasztunk.
     """
     if not cfg.get("enabled", True):
         return False
     stale_hours = cfg.get("stale_alert_hours", 12)
     if not stale_hours or stale_hours <= 0 or not ntfy_topic():
         return False
+    now = now or _now()
+    if kreta_szunet.active_interval(szunet_config(), now.date()):
+        return False
+    with sync_lock:
+        if sync_state["running"]:
+            return False
     state = scheduler_state()
     last = _parse_scheduler_dt(state.get("last_run_started"))
     if not last:
         return False
-    age_h = (_now() - last).total_seconds() / 3600
+    age_h = (now - last).total_seconds() / 3600
     if age_h < stale_hours:
         return False
     last_alert = _parse_scheduler_dt(state.get("last_stale_alert"))
-    if last_alert and (_now() - last_alert).total_seconds() < STALE_ALERT_REPEAT_HOURS * 3600:
+    if last_alert and (now - last_alert).total_seconds() < STALE_ALERT_REPEAT_HOURS * 3600:
         return False
     sent = send_notification(
         "KRÉTA: elavult adatok",
@@ -1526,7 +1535,7 @@ def _maybe_notify_stale(cfg):
         ["hourglass"],
     )
     if sent:
-        set_meta("last_stale_alert", _now().strftime(SCHEDULER_TS_FMT))
+        set_meta("last_stale_alert", now.strftime(SCHEDULER_TS_FMT))
     return sent
 
 

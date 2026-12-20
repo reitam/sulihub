@@ -66,8 +66,12 @@ kov = kreta_szunet.next_interval(intervals, date(2026, 6, 1))
 ok(kov and kov["nev"] == "Teszt szünet", "a következő a teszt intervallum")
 ok(kreta_szunet.interval_days(intervals[0]) == 3, "3 napos intervallum")
 napok = kreta_szunet.all_days(intervals)
-ok(TODAY in napok and date(2027, 1, 2) in napok and len(napok) == 16,
-   f"az intervallumok összes napja (3 + 13 = 16): {len(napok)}")
+_vart_napok = set()
+for _iv in intervals:
+    _vart_napok.update(_iv["kezdo"] + timedelta(days=n)
+                       for n in range(kreta_szunet.interval_days(_iv)))
+ok(TODAY in napok and date(2027, 1, 2) in napok and napok == _vart_napok,
+   f"az intervallumok összes napja (átfedéssel együtt): {len(napok)}")
 
 print("\n3) Napi szinkron esedékessége")
 ok(kreta_szunet.daily_sync_due(aktiv, FIXED, ""), "10:01-kor esedékes")
@@ -226,6 +230,36 @@ write_cfg({**base_cfg, "SZUNET_AKTIV": True})
 ok(app.szunet_engedelyezve() is True
    and (app.szunet_status()["active"] or {}).get("nev") == "Teszt szünet",
    "visszakapcsolva ismét aktív")
+
+print("\n7) Elavult-adat riasztás szünet alatt")
+sent = []
+orig_ntfy = app.ntfy_topic
+orig_send = app.send_notification
+app.ntfy_topic = lambda: "teszt-tema"
+app.send_notification = lambda *args, **kwargs: sent.append(args) or True
+with app.sync_lock:
+    app.sync_state["running"] = False
+_old = (FIXED - timedelta(hours=18)).strftime(app.SCHEDULER_TS_FMT)
+_rid = app.record_run_start("manual", _old)
+app.record_run_finish(_rid, "done")
+app.set_meta("last_stale_alert", "")
+write_cfg({**base_cfg, "SZUNET_AKTIV": True})
+ok(app._maybe_notify_stale({"stale_alert_hours": 12}, now=FIXED) is False,
+   "aktív szünet alatt nincs téves elavult-adat riasztás")
+ok(not sent, "szünet alatt nem ment push")
+outside = FIXED + timedelta(days=3)
+ok(app._maybe_notify_stale({"stale_alert_hours": 12}, now=outside) is True,
+   "szüneten kívül a régi adat továbbra is riaszt")
+ok(len(sent) == 1, "szüneten kívül elment a push")
+app.set_meta("last_stale_alert", "")
+with app.sync_lock:
+    app.sync_state["running"] = True
+ok(app._maybe_notify_stale({"stale_alert_hours": 12}, now=outside) is False,
+   "futó szinkron alatt nincs téves elavult-adat riasztás")
+with app.sync_lock:
+    app.sync_state["running"] = False
+app.ntfy_topic = orig_ntfy
+app.send_notification = orig_send
 
 shutil.rmtree(work, ignore_errors=True)
 print("\nKÉSZ" if not _hibak else f"\nKÉSZ — {len(_hibak)} HIBA")

@@ -311,7 +311,7 @@ a fő elemek a képernyőn belül vannak, a táblázat összecsukott, a státusz
 | Sikeres szinkron új információ nélkül | **nincs értesítés** (a fejléc státuszsávja és a Rendszernapló mutatja) |
 | Részleges hiba | „részleges hiba", a hibás diák(ok) és az új adatok részletei — egy üzenet |
 | Hiba | „HIBA", magas prioritás; token-lejárat / ismétlődő hiba esetén a health-riasztás **ugyanebben az egy** üzenetben |
-| Elavult adat (12 óránál régebbi, bekapcsolt ütemezőnél) | „elavult adatok", max. 6 óránként egyszer |
+| Elavult adat (12 óránál régebbi, bekapcsolt ütemezőnél) | „elavult adatok", max. 6 óránként egyszer; **aktív `SYNC_SZUNET` szünet és futó szinkron alatt nincs riasztás** |
 | Leállított futás | nincs értesítés (szándékosan) |
 
 Az értesítések az **ntfy** szolgáltatáson keresztül mennek a telefonra. **Futásonként
@@ -904,7 +904,9 @@ A fenti időszakok a **2026/2027. tanév hivatalos rendje** szerintiek (első ta
 nap 2026. szeptember 1., utolsó 2027. június 18.).
 
 - A szünet alatt a **normál intervallumos automata futás kimarad**; a **kézi
- „Adatok frissítése” mindig** működik.
+ „Adatok frissítése” mindig** működik. A „KRÉTA: elavult adatok” riasztás
+ (`STALE_ALERT_HOURS`) a szünet alatt **nem megy ki** (épp a szándékos kimaradás
+ miatt), és futó szinkron közben sem.
 - `napi_sync: true` esetén a szünet alatt is fut **napi egy** automatikus szinkron a
  `napi_ido` (alap `10:00`) után; a napot a `sync_szunet_napi` `app_meta` jelölő zárja.
 - A fejléc alatt **bordó, fehér szöveges sáv** jelzi: „Szüneti szinkron üzemmód”,

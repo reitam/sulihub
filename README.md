@@ -583,7 +583,7 @@ ugyanazt a szinkront indítja, mint a felületi gomb.
 | `ENABLED` | `false` → nincs automatikus futás (a kézi gomb működik) |
 | `INTERVAL_MINUTES` | Két futás közti idő (min. 5 perc; egy futás ~2,2 perc) |
 | `START_HOUR` / `END_HOUR` | Opcionális időablak; `0`–`24` = egész nap. Ha az esedékesség az ablakon kívülre esik, a **következő ablaknyitásra** tolódik. |
-| `STALE_ALERT_HOURS` | Ennyi óránál régebbi utolsó futás esetén ntfy riasztás (0 = ki; alap 12, max. 6 óránként egyszer; csak bekapcsolt ütemezőnél) |
+| `STALE_ALERT_HOURS` | Ennyi óránál régebbi utolsó futás esetén ntfy riasztás (0 = ki; alap 12, max. 6 óránként egyszer; csak bekapcsolt ütemezőnél, aktív `SYNC_SZUNET` szünet és futó szinkron alatt nincs riasztás) |
 
 **Védelmek / viselkedés:**
 
