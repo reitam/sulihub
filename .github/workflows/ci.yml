@@ -39,7 +39,13 @@ jobs:
       - name: pip-audit telepítése
         run: pip install pip-audit
       - name: Függőségek auditja
-        run: pip-audit -r requirements.txt
+        # Átmeneti kivétel: a Pillow <= 13.0.0-ban lévő CVE-2026-137940
+        # (GHSA-rr9w-vmjp-9cg9) 2026-12-22 óta ismert, de még nincs javított
+        # kiadás (a reportlab pillow>=13.0.0-t kér). A hibaút az ImageMath
+        # egész osztása/maradéka egy szerkesztett mode-I TIFF-en; a SuliHub
+        # PDF-exportja nem használ ImageMath-ot. Ha megjelenik a javított
+        # Pillow, ez az --ignore-vuln sor törlendő.
+        run: pip-audit -r requirements.txt --ignore-vuln GHSA-rr9w-vmjp-9cg9
 
   browser:
     name: Böngészős UI tesztek (Playwright — csak a felület teszteléséhez)

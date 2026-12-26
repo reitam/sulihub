@@ -41,18 +41,25 @@ INTERVAL = {
     "napi_sync": True,
     "napi_ido": "10:00",
 }
+# A magyar dátumformátumot tesztelő minta-szünet legyen távol a mai naptól,
+# különben (pl. a téli szünet idején) átfedne az aktív INTERVAL-lal, és a
+# parse_intervals dátum szerinti rendezése miatt a teszt elbukna.
+TELI = date(TODAY.year + 2, 12, 21)
+TELI_VEGE = date(TODAY.year + 3, 1, 2)
+KIVUL = TODAY - timedelta(days=200)
 
 print("1) Intervallum-parse")
 intervals = kreta_szunet.parse_intervals([
     INTERVAL,
     {"nev": "Hibás", "kezdo": "nincs", "vege": "2026-11-10"},
-    {"kezdo": "2026. 12. 21.", "vege": "2027. 01. 02.", "napi_sync": "igen", "napi_ido": "7:5"},
+    {"kezdo": f"{TELI.year}. 12. 21.", "vege": f"{TELI_VEGE.year}. 01. 02.",
+     "napi_sync": "igen", "napi_ido": "7:5"},
 ])
 ok(len(intervals) == 2, f"2 érvényes intervallum: {len(intervals)}")
 ok(intervals[0]["nev"] == "Teszt szünet" and intervals[0]["napi_ido"] == "10:00",
    "az első intervallum normalizálva")
 teli = next(i for i in intervals if i["nev"] == "Szünet")
-ok(teli["kezdo"] == date(2026, 12, 21) and teli["napi_ido"] == "07:05"
+ok(teli["kezdo"] == TELI and teli["vege"] == TELI_VEGE and teli["napi_ido"] == "07:05"
    and teli["napi_sync"] is True, f"magyar dátum + idő normalizálás: {teli}")
 ok(kreta_szunet.parse_intervals(None) == [] and kreta_szunet.parse_intervals("x") == [],
    "hibás config -> üres lista")
@@ -60,9 +67,9 @@ ok(kreta_szunet.parse_intervals(None) == [] and kreta_szunet.parse_intervals("x"
 print("\n2) Aktív / következő intervallum")
 aktiv = kreta_szunet.active_interval(intervals, TODAY)
 ok(aktiv and aktiv["nev"] == "Teszt szünet", f"a mai nap aktív: {aktiv and aktiv['nev']}")
-ok(kreta_szunet.active_interval(intervals, date(2026, 6, 1)) is None,
-   "nincs aktív szünet nyáron")
-kov = kreta_szunet.next_interval(intervals, date(2026, 6, 1))
+ok(kreta_szunet.active_interval(intervals, KIVUL) is None,
+   "nincs aktív szünet az intervallumokon kívül")
+kov = kreta_szunet.next_interval(intervals, KIVUL)
 ok(kov and kov["nev"] == "Teszt szünet", "a következő a teszt intervallum")
 ok(kreta_szunet.interval_days(intervals[0]) == 3, "3 napos intervallum")
 napok = kreta_szunet.all_days(intervals)
@@ -70,7 +77,7 @@ _vart_napok = set()
 for _iv in intervals:
     _vart_napok.update(_iv["kezdo"] + timedelta(days=n)
                        for n in range(kreta_szunet.interval_days(_iv)))
-ok(TODAY in napok and date(2027, 1, 2) in napok and napok == _vart_napok,
+ok(TODAY in napok and TELI_VEGE in napok and napok == _vart_napok,
    f"az intervallumok összes napja (átfedéssel együtt): {len(napok)}")
 
 print("\n3) Napi szinkron esedékessége")
