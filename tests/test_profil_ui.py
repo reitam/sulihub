@@ -128,6 +128,7 @@ try:
             uzenet: document.getElementById('uzenetFilterDiak').value,
             reward: document.getElementById('rewardFilterDiak').value,
             riport: document.getElementById('riportDiak').value,
+            osszesito: document.getElementById('osszesitoDiak').value,
             body: document.body.dataset.profil || '',
             modal: document.getElementById('profilModal').classList.contains('show')
         })""")
@@ -190,7 +191,8 @@ try:
             allapot = await profil_allapot(page)
             ok(allapot["filter"] == "Első Gyerek" and allapot["uzenet"] == "Első Gyerek"
                and allapot["reward"] == "Első Gyerek" and allapot["riport"] == "Első Gyerek"
-               and allapot["hianyzas"] == "Első Gyerek", f"minden alap-szűrő beáll: {allapot}")
+               and allapot["hianyzas"] == "Első Gyerek" and allapot["osszesito"] == "Első Gyerek",
+               f"minden alap-szűrő beáll: {allapot}")
             ok(allapot["body"] == "Első Gyerek", "a body data-profil beáll")
             nev = await page.evaluate(
                 "() => (document.getElementById('profilNev') || {}).innerText || ''")
@@ -202,7 +204,7 @@ try:
             zar = await page.evaluate("""() => {
                 const ids = ['filterDiak', 'hianyzasFilterDiak', 'orarendFilterDiak',
                              'naptarFilterDiak', 'uzenetFilterDiak', 'rewardFilterDiak',
-                             'riportDiak'];
+                             'riportDiak', 'osszesitoDiak'];
                 const selects = ids.map(id => document.getElementById(id)).filter(Boolean);
                 const chipek = (sel) => [...document.querySelectorAll(sel + ' .chip-diak')]
                     .filter(e => !e.classList.contains('d-none')).map(e => e.dataset.diak);
@@ -214,7 +216,7 @@ try:
                     esemenyek: chipek('#filterDiakChips')
                 };
             }""")
-            ok(zar["selects"] == 7 and zar["zarolt"] == 7,
+            ok(zar["selects"] == 8 and zar["zarolt"] == 8,
                f"gyerek-profilnál minden gyermek-választó letiltva ({zar['zarolt']}/{zar['selects']})")
             ok(zar["dashboard"] == ["Első Gyerek"] and zar["ma"] == ["Első Gyerek"]
                and zar["esemenyek"] == ["Első Gyerek"],
@@ -253,7 +255,7 @@ try:
             zar = await page.evaluate("""() => {
                 const ids = ['filterDiak', 'hianyzasFilterDiak', 'orarendFilterDiak',
                              'naptarFilterDiak', 'uzenetFilterDiak', 'rewardFilterDiak',
-                             'riportDiak'];
+                             'riportDiak', 'osszesitoDiak'];
                 const selects = ids.map(id => document.getElementById(id)).filter(Boolean);
                 const sor = document.getElementById('dashboardDiakChips');
                 const osszes = [...sor.querySelectorAll('.chip-diak')];

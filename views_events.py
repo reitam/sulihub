@@ -11,6 +11,7 @@ from datetime import datetime
 from flask import jsonify, request
 from kreta_felhasznalok import biztos_diak, diak_szuro
 
+import kreta_feladatosszesito
 from kreta_db import (
     get_db_connection, komment_kulcs_esemeny, komment_szamok,
 )
@@ -105,6 +106,33 @@ def api_esemenyek():
 
     conn.close()
     return jsonify(esemenyek)
+
+
+@bp.route("/api/feladatosszesito")
+def api_feladatosszesito():
+    """Házi feladatok és számonkérések adott időszakra, gyermekenként.
+
+    A nyomtatható áttekintő nézőke (feladatösszesítő) adatforrása. Az időszak
+    a határidő szerint szűr (határidő nélkül a bejegyzés dátuma számít); a
+    gyermek-szűrő a szerveroldali `diak_szuro` (gyerek-fiók csak a sajátját
+    láthatja, más diákra 403).
+    """
+    diak = diak_szuro(request.args.get("diak", ""))
+    try:
+        kezdo, zaro = kreta_feladatosszesito.parse_period(
+            request.args.get("kezdo", ""), request.args.get("zaro", ""))
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+
+    if not os.path.exists(DB_FILE):
+        return jsonify(kreta_feladatosszesito.empty_result(diak, kezdo, zaro))
+
+    conn = get_db_connection()
+    try:
+        valasz = kreta_feladatosszesito.collect(conn, diak, kezdo, zaro)
+    finally:
+        conn.close()
+    return jsonify(valasz)
 
 
 @bp.route("/api/esemenyek/<int:esemeny_id>/csatolmanyok")

@@ -3050,6 +3050,8 @@ $(document).ready(function() {
             }
         } else if (e.target.id === 'logs-tab') {
             fetchSyncLogFile();
+        } else if (e.target.id === 'osszesito-tab') {
+            loadFeladatosszesito();
         }
     });
 
@@ -3076,10 +3078,12 @@ $(document).ready(function() {
         $('#naptarFilterDiak').val(selectedDiak);
         $('#orarendFilterDiak').val(selectedDiak);
         $('#hianyzasFilterDiak').val(selectedDiak);
+        $('#osszesitoDiak').val(selectedDiak);
         loadData();
         loadHianyzasok();
         if (orarendCalendar) orarendCalendar.refetchEvents();
         if (calendar) calendar.refetchEvents();
+        if ($('#osszesito-pane').hasClass('active')) loadFeladatosszesito();
     });
 
     $('#filterTipus, #filterTantargy').change(function() {
@@ -5254,5 +5258,349 @@ $(document).ready(function() {
     }
 
     $('#btnOrarendNyomtat').on('click', nyomtatasiOrarend);
+
+    // ── Feladatösszesítő: nyomtatható házi + számonkérés áttekintő ─────────
+    const OSSZESITO_NAPOK = [
+        'vasárnap', 'hétfő', 'kedd', 'szerda', 'csütörtök', 'péntek', 'szombat'
+    ];
+
+    function osszesitoMa() {
+        const d = new Date();
+        return new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    }
+
+    function osszesitoHetKezdo(d) {
+        const off = (d.getDay() + 6) % 7;   // hétfő = 0
+        return new Date(d.getFullYear(), d.getMonth(), d.getDate() - off);
+    }
+
+    function osszesitoDatumNappal(iso) {
+        const p = String(iso || '').split('-');
+        if (p.length !== 3) return iso || '';
+        const d = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]));
+        if (isNaN(d.getTime())) return iso || '';
+        return `${p[0]}. ${p[1]}. ${p[2]}. (${OSSZESITO_NAPOK[d.getDay()]})`;
+    }
+
+    function osszesitoRovidDatum(iso) {
+        const p = String(iso || '').split('-');
+        if (p.length !== 3) return iso || '';
+        return `${p[0]}. ${p[1]}. ${p[2]}.`;
+    }
+
+    function osszesitoIdoszakSzoveg(data) {
+        if (!data || !data.kezdo || !data.zaro) return '';
+        return osszesitoRovidDatum(data.kezdo) + ' – ' + osszesitoRovidDatum(data.zaro);
+    }
+
+    function osszesitoSetDefaultDates() {
+        const $k = $('#osszesitoKezdo');
+        const $z = $('#osszesitoZaro');
+        if (!$k.length || !$z.length) return;
+        if ($k.val() && $z.val()) return;
+        const hetfo = osszesitoHetKezdo(osszesitoMa());
+        const vasarnap = new Date(hetfo.getFullYear(), hetfo.getMonth(), hetfo.getDate() + 6);
+        $k.val(fmtDate(hetfo));
+        $z.val(fmtDate(vasarnap));
+    }
+
+    function osszesitoParams() {
+        osszesitoSetDefaultDates();
+        return {
+            diak: $('#osszesitoDiak').val() || '',
+            kezdo: $('#osszesitoKezdo').val() || '',
+            zaro: $('#osszesitoZaro').val() || ''
+        };
+    }
+
+    function osszesitoUrl(vegpont, p) {
+        return vegpont + '?diak=' + encodeURIComponent(p.diak) +
+            '&kezdo=' + encodeURIComponent(p.kezdo) +
+            '&zaro=' + encodeURIComponent(p.zaro);
+    }
+
+    function osszesitoReszletek(item) {
+        const rows = [];
+        function add(cimke, ertek) {
+            const t = String(ertek === null || ertek === undefined ? '' : ertek).trim();
+            if (t && t !== '-') rows.push({ cimke: cimke, ertek: t });
+        }
+        const hazi = item.esemeny_tipus === 'Házi feladat';
+        if (!item.hatarido && item.bej_datum) {
+            add('Határidő', 'nincs megadva (a bejegyzés dátuma szerepel)');
+        }
+        if (hazi) {
+            add('Leírás', item.tartalom);
+            add('Téma', item.tema);
+            add('Cím', item.cim);
+            add('Tanár', item.ertekelo);
+            add('Bejelentve', item.bej_datum ? osszesitoRovidDatum(item.bej_datum) : '');
+            add('Állapot', Number(item.kesz) === 1 ? 'Elkészítve' : 'Aktív');
+        } else {
+            add('Típus', item.mod);
+            add('Téma', item.tema);
+            add('Cím', item.cim);
+            add('Tanár', item.ertekelo);
+            add('Bejelentve', item.bej_datum ? osszesitoRovidDatum(item.bej_datum) : '');
+            add('Leírás', item.tartalom);
+        }
+        return rows;
+    }
+
+    function osszesitoCsatolmanyUrl(row) {
+        const rel = csatolmanyRelPath(row && row.utvonal);
+        if (!rel) return '';
+        return '/static/csatolmanyok/' + rel.split('/').map(encodeURIComponent).join('/');
+    }
+
+    function osszesitoTetelHtml(item) {
+        const hazi = item.esemeny_tipus === 'Házi feladat';
+        const datum = osszesitoDatumNappal(item.datum || item.hatarido || item.bej_datum);
+        const tantargy = item.tantargy || '–';
+        let html = '<li class="osszesito-tetel">';
+        html += '<div class="osszesito-tetel-fej">';
+        html += `<span class="osszesito-datum">${escapeHtml(datum)}</span>`;
+        html += `<span class="badge ${hazi ? 'text-bg-warning' : 'text-bg-danger'}">${hazi ? 'Házi feladat' : 'Számonkérés'}</span>`;
+        html += `<span class="osszesito-tantargy">${escapeHtml(tantargy)}</span>`;
+        if (!hazi && item.mod) {
+            html += `<span class="osszesito-mod">${escapeHtml(item.mod)}</span>`;
+        }
+        if (hazi) {
+            const kesz = Number(item.kesz) === 1;
+            html += `<span class="badge ${kesz ? 'text-bg-success' : 'text-bg-light border text-body'}">${kesz ? 'Elkészítve' : 'Aktív'}</span>`;
+        }
+        html += '</div>';
+        let reszletek = '';
+        osszesitoReszletek(item).forEach(function(r) {
+            const ertek = r.cimke === 'Leírás'
+                ? `<span class="osszesito-leiras-szoveg">${escapeHtml(r.ertek)}</span>`
+                : escapeHtml(r.ertek);
+            reszletek += `<div class="osszesito-reszlet"><span class="osszesito-cimke">${escapeHtml(r.cimke)}:</span> ${ertek}</div>`;
+        });
+        const csat = item.csatolmanyok || [];
+        if (csat.length) {
+            const linkek = csat.map(function(c) {
+                const url = osszesitoCsatolmanyUrl(c);
+                const nev = escapeHtml(c.nev || 'melléklet');
+                if (url) {
+                    return `<a href="${url}" target="_blank" rel="noopener">` +
+                        `<i class="fa-solid ${csatolmanyIcon(c.nev)} me-1"></i>${nev}</a>`;
+                }
+                return `<span><i class="fa-solid ${csatolmanyIcon(c.nev)} me-1"></i>${nev}</span>`;
+            }).join('<span class="text-muted mx-1">·</span>');
+            reszletek += `<div class="osszesito-reszlet osszesito-csatolmanyok">` +
+                `<span class="osszesito-cimke">Mellékletek:</span> ${linkek}</div>`;
+        }
+        if (reszletek) html += `<div class="osszesito-reszletek">${reszletek}</div>`;
+        return html + '</li>';
+    }
+
+    function osszesitoCsoportHtml(cim, lista, db, szamonk) {
+        let html = `<div class="osszesito-csoport ${szamonk ? 'osszesito-csoport-szamonk' : 'osszesito-csoport-hazi'}">`;
+        html += `<h6 class="osszesito-csoport-cim"><i class="fa-solid ${szamonk ? 'fa-file-pen' : 'fa-book-open'} me-1"></i>` +
+            `${escapeHtml(cim)} <span class="badge bg-light text-dark border ms-1">${Number(db) || 0}</span></h6>`;
+        if (!lista || !lista.length) {
+            html += `<div class="osszesito-ures small text-muted">` +
+                `${szamonk ? 'Nincs számonkérés ebben az időszakban.' : 'Nincs házi feladat ebben az időszakban.'}</div>`;
+        } else {
+            html += '<ul class="list-unstyled osszesito-lista mb-0">' +
+                lista.map(osszesitoTetelHtml).join('') + '</ul>';
+        }
+        return html + '</div>';
+    }
+
+    function osszesitoGyermekHtml(g) {
+        let html = `<section class="card card-stat bg-white mb-3 osszesito-gyermek" data-diak="${escapeHtml(g.diak_nev || '')}">`;
+        html += '<div class="card-header bg-white d-flex justify-content-between align-items-center flex-wrap gap-2">';
+        html += `<span class="fw-bold"><i class="fa-solid fa-user-graduate me-2 text-primary"></i>${escapeHtml(g.diak_nev || '')}</span>`;
+        html += `<span class="badge bg-light text-dark border">${Number(g.osszes_db) || 0} tétel</span>`;
+        html += '</div><div class="card-body p-3">';
+        html += osszesitoCsoportHtml('Számonkérések', g.szamonkeresek || [], g.szamonkeres_db, true);
+        html += osszesitoCsoportHtml('Házi feladatok', g.hazik || [], g.hazi_db, false);
+        html += '</div></section>';
+        return html;
+    }
+
+    function renderFeladatosszesito(data) {
+        const gy = data.gyermekek || [];
+        const ossz = data.osszesen || {};
+        $('#osszesitoOsszegzes').html(
+            `<i class="fa-regular fa-calendar me-1"></i>${escapeHtml(osszesitoIdoszakSzoveg(data))}` +
+            ` · <b>${Number(ossz.szamonkeres) || 0}</b> számonkérés` +
+            ` · <b>${Number(ossz.hazi) || 0}</b> házi feladat`);
+        if (!gy.length) {
+            $('#osszesitoEredmeny').html(
+                '<div class="alert alert-info py-2 px-3 small mb-0">Nincs megjeleníthető gyermek.</div>');
+            return;
+        }
+        $('#osszesitoEredmeny').html(gy.map(osszesitoGyermekHtml).join(''));
+    }
+
+    let osszesitoToken = 0;
+    let osszesitoAdat = null;
+
+    function loadFeladatosszesito() {
+        const $ered = $('#osszesitoEredmeny');
+        if (!$ered.length) return;
+        const p = osszesitoParams();
+        if (!p.kezdo || !p.zaro) return;
+        if (p.kezdo > p.zaro) {
+            osszesitoAdat = null;
+            $('#osszesitoOsszegzes').text('');
+            $ered.html('<div class="alert alert-warning py-2 px-3 small mb-0">' +
+                'A kezdő dátum nem lehet későbbi a záró dátumnál.</div>');
+            return;
+        }
+        const token = ++osszesitoToken;
+        $ered.html('<div class="text-muted small p-2">Betöltés...</div>');
+        $.getJSON(osszesitoUrl('/api/feladatosszesito', p))
+            .done(function(data) {
+                if (token !== osszesitoToken) return;
+                osszesitoAdat = data;
+                renderFeladatosszesito(data);
+            })
+            .fail(function(xhr) {
+                if (token !== osszesitoToken) return;
+                osszesitoAdat = null;
+                const hiba = (xhr.responseJSON && xhr.responseJSON.error) ||
+                    'A feladatösszesítő nem tölthető be.';
+                $('#osszesitoOsszegzes').text('');
+                $ered.html(`<div class="alert alert-danger py-2 px-3 small mb-0">${escapeHtml(hiba)}</div>`);
+            });
+    }
+
+    function osszesitoTetelPrintHtml(item) {
+        const hazi = item.esemeny_tipus === 'Házi feladat';
+        const datum = osszesitoDatumNappal(item.datum || item.hatarido || item.bej_datum);
+        const tantargy = item.tantargy || '–';
+        let html = `<li class="print-tetel ${hazi ? 'print-tetel-hazi' : 'print-tetel-szamonk'}">`;
+        html += `<div class="print-tetel-fej"><strong>${escapeHtml(datum)}</strong> · ` +
+            `<strong>${escapeHtml(tantargy)}</strong></div>`;
+        osszesitoReszletek(item).forEach(function(r) {
+            let ertek = escapeHtml(r.ertek);
+            if (r.cimke === 'Leírás') ertek = ertek.replace(/\r?\n/g, '<br>');
+            html += `<div class="print-reszlet"><strong>${escapeHtml(r.cimke)}:</strong> ${ertek}</div>`;
+        });
+        const csat = item.csatolmanyok || [];
+        if (csat.length) {
+            const nevek = csat.map(function(c) { return escapeHtml(c.nev || 'melléklet'); }).join(', ');
+            html += `<div class="print-reszlet"><strong>Mellékletek:</strong> ${nevek}</div>`;
+        }
+        return html + '</li>';
+    }
+
+    function osszesitoPrintHtml(data) {
+        const gy = data.gyermekek || [];
+        const ossz = data.osszesen || {};
+        const diakSzoveg = data.diak || 'Minden gyermek';
+        let html = '<h2>SuliHub – Feladatösszesítő</h2>';
+        html += '<div class="print-meta">' +
+            `<div><strong>Időszak:</strong> ${escapeHtml(osszesitoIdoszakSzoveg(data))}</div>` +
+            `<div><strong>Gyermek:</strong> ${escapeHtml(diakSzoveg)}</div>` +
+            `<div><strong>Összesen:</strong> ${Number(ossz.szamonkeres) || 0} számonkérés, ` +
+            `${Number(ossz.hazi) || 0} házi feladat</div></div>`;
+        if (!gy.length) {
+            html += '<p class="print-ures">Nincs megjeleníthető gyermek.</p>';
+            return html;
+        }
+        gy.forEach(function(g) {
+            html += '<section class="print-gyermek">';
+            html += `<h3>${escapeHtml(g.diak_nev || '')} ` +
+                `<span class="print-gyermek-db">(${Number(g.osszes_db) || 0} tétel)</span></h3>`;
+            html += `<h4 class="print-csoport print-csoport-szamonk">Számonkérések (${Number(g.szamonkeres_db) || 0})</h4>`;
+            if (g.szamonkeresek && g.szamonkeresek.length) {
+                html += '<ul class="print-lista">' +
+                    g.szamonkeresek.map(osszesitoTetelPrintHtml).join('') + '</ul>';
+            } else {
+                html += '<p class="print-ures">Nincs számonkérés ebben az időszakban.</p>';
+            }
+            html += `<h4 class="print-csoport print-csoport-hazi">Házi feladatok (${Number(g.hazi_db) || 0})</h4>`;
+            if (g.hazik && g.hazik.length) {
+                html += '<ul class="print-lista">' +
+                    g.hazik.map(osszesitoTetelPrintHtml).join('') + '</ul>';
+            } else {
+                html += '<p class="print-ures">Nincs házi feladat ebben az időszakban.</p>';
+            }
+            html += '</section>';
+        });
+        return html;
+    }
+
+    function osszesitoBezar() {
+        document.body.classList.remove('print-feladat');
+        const stilus = document.getElementById('feladatPrintOldal');
+        if (stilus && stilus.parentNode) stilus.parentNode.removeChild(stilus);
+    }
+
+    function feladatosszesitoNyomtat() {
+        const p = osszesitoParams();
+        if (!p.kezdo || !p.zaro) return;
+        if (p.kezdo > p.zaro) {
+            alert('A kezdő dátum nem lehet későbbi a záró dátumnál.');
+            return;
+        }
+        const eredetiCim = document.title;
+        $.getJSON(osszesitoUrl('/api/feladatosszesito', p), function(data) {
+            $('#printFeladatosszesito').html(osszesitoPrintHtml(data));
+            // A4 álló lapméret a böngésző-nyomtatáshoz (a heti órarend A4 fekvő
+            // alapértéke mellett; névvel nem rendelkező böngészőknél is).
+            const stilus = document.createElement('style');
+            stilus.id = 'feladatPrintOldal';
+            stilus.textContent = '@page { size: A4 portrait; margin: 12mm; }';
+            document.head.appendChild(stilus);
+            document.body.classList.add('print-feladat');
+            document.title = `SuliHub - Feladatösszesítő - ${data.diak || 'Minden gyermek'} - ${data.kezdo} - ${data.zaro}`;
+            const visszaallit = function() {
+                document.title = eredetiCim;
+                osszesitoBezar();
+                window.removeEventListener('afterprint', visszaallit);
+            };
+            window.addEventListener('afterprint', visszaallit);
+            setTimeout(function() { window.print(); }, 60);
+            setTimeout(visszaallit, 5000);   // biztonsági visszaállítás
+        }).fail(function() {
+            alert('A feladatösszesítő nem tölthető be.');
+        });
+    }
+
+    function feladatosszesitoPdf() {
+        const p = osszesitoParams();
+        if (!p.kezdo || !p.zaro) return;
+        if (p.kezdo > p.zaro) {
+            alert('A kezdő dátum nem lehet későbbi a záró dátumnál.');
+            return;
+        }
+        window.open(osszesitoUrl('/api/feladatosszesito/export_pdf', p), '_blank');
+    }
+
+    function osszesitoBeallit(kezdo, zaro) {
+        $('#osszesitoKezdo').val(fmtDate(kezdo));
+        $('#osszesitoZaro').val(fmtDate(zaro));
+        loadFeladatosszesito();
+    }
+
+    $('#btnOsszesitoEzHet').on('click', function() {
+        const hetfo = osszesitoHetKezdo(osszesitoMa());
+        osszesitoBeallit(hetfo,
+            new Date(hetfo.getFullYear(), hetfo.getMonth(), hetfo.getDate() + 6));
+    });
+
+    $('#btnOsszesitoKovHet').on('click', function() {
+        const alap = osszesitoHetKezdo(osszesitoMa());
+        const hetfo = new Date(alap.getFullYear(), alap.getMonth(), alap.getDate() + 7);
+        osszesitoBeallit(hetfo,
+            new Date(hetfo.getFullYear(), hetfo.getMonth(), hetfo.getDate() + 6));
+    });
+
+    $('#btnOsszesitoEzHonap').on('click', function() {
+        const ma = osszesitoMa();
+        osszesitoBeallit(new Date(ma.getFullYear(), ma.getMonth(), 1),
+            new Date(ma.getFullYear(), ma.getMonth() + 1, 0));
+    });
+
+    $('#osszesitoDiak, #osszesitoKezdo, #osszesitoZaro').on('change', loadFeladatosszesito);
+    $('#btnOsszesitoNyomtat').on('click', feladatosszesitoNyomtat);
+    $('#btnOsszesitoPdf').on('click', feladatosszesitoPdf);
+    osszesitoSetDefaultDates();
 
 });

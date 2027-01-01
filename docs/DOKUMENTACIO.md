@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| **Dokumentum verziója** | 1.42 |
+| **Dokumentum verziója** | 1.43 |
 | **A rendszer verziója** | v2.17.0 |
-| **Utolsó frissítés** | 2026-12-20 |
+| **Utolsó frissítés** | 2027-01-01 |
 
 ---
 
@@ -736,6 +736,35 @@ felületen az Események táblában a „Részletek / Leírás” után **közve
 műveletgombok külön **Műveletek** oszlopban vannak, és a részletek modálban is
 megjelenik. Teszt: `tests/test_first_seen.py`.
 
+### 2.23. Feladatösszesítő (nyomtatható házi + számonkérés)
+
+A **Feladatösszesítő** fül időszakra (kezdő/záró dátum; alapból az aktuális hét,
+gyorsgombok: Ez a hét / Következő hét / Ez a hónap) listázza a **Házi feladat** és a
+**Bejelentett számonkérés** típusú tételeket. A szűrés a **határidő** szerint történik;
+ha egy tételnél nincs érvényes határidő, a **bejegyzés dátuma** számít. Minden tétel
+minden elérhető részlete látszik: tantárgy, mód/típus (számonkérés), téma, cím, leírás,
+tanár, bejegyzés dátuma, állapot (elkészítve/aktív) és a házi mellékleteinek neve
+(a felületen linkkel). A tételek gyermekenként külön szekcióban, azon belül
+**Számonkérések** / **Házi feladatok** csoportban, dátum szerint rendezve jelennek meg;
+ha minden gyermek ki van jelölve, mindenki külön szekciót kap, egy gyermeknél csak az
+övé látszik. A gyermek-szűrő a fiók-módban szerveroldalon is érvényesül (gyerek-fiók
+csak a sajátját látja, más diákra 403).
+
+- **Nyomtatás:** a fül **Nyomtatás** gombja A4 álló, listaszerű nyomtatási nézetet épít
+  (`#printFeladatosszesito`); minden további gyermek új oldalon kezdődik. A dokumentum
+  címe a nyomtatási fejlécben: `SuliHub - Feladatösszesítő - gyermek - kezdő - záró`.
+- **PDF:** a **PDF** gomb (`GET /api/feladatosszesito/export_pdf?diak=&kezdo=&zaro=`)
+  A4 álló, nyomtatható PDF-et generál (ReportLab, gyermekenként külön oldal, magyar
+  ékezetekkel); a böngésző nyitja meg, onnan nyomtatható/menthető.
+- **API:** `GET /api/feladatosszesito?diak=&kezdo=&zaro=` → `{kezdo, zaro, diak,
+  gyermekek: [{diak_nev, szamonkeres_db, hazi_db, osszes_db, szamonkeresek[], hazik[]}],
+  osszesen: {szamonkeres, hazi, db}}`; a tételek tartalmazzák a részleteket és a
+  `csatolmanyok` listát. Hibás/fordított dátum → 400.
+- **Tesztek:** `tests/test_feladatosszesito.py` (fast: csoportosítás, szűrés, határok,
+  PDF, gyerek-fiók elhatárolás) és `tests/test_feladatosszesito_ui.py` (browser:
+  fül, gyermek- és időszakváltás, nyomtatási nézet, nyomtatott PDF A4 álló és
+  gyermekenként külön oldal, mobil nézet, gyerek-profil zárolás).
+
 ---
 
 ## 3. Hogyan működik (architektúra)
@@ -1176,6 +1205,8 @@ alapértéke `./data`, illetve `./backup`; a `config.json` a data kötetben van.
 | `/api/tanevek` | az **iskolai adatokból** (jegy/hiányzás/igazolás/kifizetés) származó tanévek, az aktuális tanév, a határok, és a tanév-állapot (nyitott/lezárt, lezárva). Az üzenetek tanév-függetlenek, ezért nem hoznak létre tanév-bejegyzést |
 | `/api/dashboard` | Áttekintés fül összesítői (diákonkénti átlag, kifizetetlen egyenleg, igazolatlan óra) |
 | `/api/kommentek` | saját megjegyzések: `GET ?cel_tipus=&cel_kulcs=`, `POST {cel_tipus, cel_kulcs, szoveg}`, `DELETE /api/kommentek/<id>` |
+| `/api/feladatosszesito` | **feladatösszesítő**: `GET ?diak=&kezdo=&zaro=` — a megadott időszak házi feladatai és számonkérései gyermekenként csoportosítva, minden részlettel és mellékletnévvel (a gyermek-szűrő fiók-módban szerveroldali; `kezdo`/`zaro` nélkül az aktuális hét) |
+| `/api/feladatosszesito/export_pdf` | a feladatösszesítő nyomtatható **A4 álló PDF-je** (`inline`), gyermekenként külön oldal; ugyanazok a paraméterek, mint a JSON-nál |
 | `/api/uzenetek` | üzenetlista (a teljes törzzsel és a helyi `olvasott` állapottal); olvasottság: `POST /api/uzenetek/<id>/olvasott {olvasott}`, tömegesen `POST /api/uzenetek/olvasott {olvasott, ids[]}` vagy `ids` nélkül `{olvasott, diak}` (üres `diak` = minden) |
 | `/api/uzenetek/cimzettek` | a kiválasztott gyerek **cache-elt címzettlistája** kategóriánként (`GET ?diak=`), a frissítés idejével és stale-jelzéssel; `POST /api/uzenetek/cimzettek/frissites {diak}` — a gyerek saját KRÉTA-fiókjából frissít (csak szülő/admin) |
 | `/api/uzenetek/korlat` | a kiválasztott gyerek **élő KRÉTA-korlátja** (`GET ?diak=`): `korlatozva`, `meg_ma`, `egy_cimzett` |

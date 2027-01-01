@@ -8,7 +8,8 @@
     const STORAGE_VER = 1;
     const SELECTS = [
         '#filterDiak', '#hianyzasFilterDiak', '#orarendFilterDiak',
-        '#naptarFilterDiak', '#uzenetFilterDiak', '#rewardFilterDiak', '#riportDiak'
+        '#naptarFilterDiak', '#uzenetFilterDiak', '#rewardFilterDiak', '#riportDiak',
+        '#osszesitoDiak'
     ];
     // A gyermek-választó chipek sorai (Áttekintés, Ma, Események) — gyerek-profilnál
     // csak a saját chip marad látható (#169).

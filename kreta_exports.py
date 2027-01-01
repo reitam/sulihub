@@ -13,6 +13,7 @@ import os
 import re
 import sqlite3
 from datetime import date, datetime, timedelta
+from xml.sax.saxutils import escape as _xml_escape
 
 import openpyxl
 from flask import Response, jsonify, make_response, request
@@ -31,8 +32,10 @@ from reportlab.platypus import (
     Spacer, Table, TableStyle,
 )
 
+import kreta_feladatosszesito
 import kreta_tanev
 from kreta_db import get_db_connection
+from kreta_felhasznalok import diak_szuro
 from kreta_paths import APP_DIR, DB_FILE
 from kreta_settings import load_config
 from views_common import (
@@ -1683,4 +1686,225 @@ def api_riportkartya_export_pdf():
     response = Response(pdf, mimetype="application/pdf")
     response.headers["Content-Disposition"] = (
         f"inline; filename=\"riport_{biztonsagos}_{tanev.replace('/', '-')}_{periodus}.pdf\"")
+    return response
+
+
+# ── Feladatösszesítő PDF (házi feladatok + számonkérések időszakra) ─────────
+def _fel_rovid_datum(iso) -> str:
+    """ISO dátum -> '2026. 12. 08.' (a részletek soraiban)."""
+    if not iso:
+        return ""
+    try:
+        d = date.fromisoformat(str(iso))
+    except ValueError:
+        return str(iso)
+    return f"{d.year}. {d.month:02d}. {d.day:02d}."
+
+
+def _fel_szoveg(value, multi=False) -> str:
+    """XML-escape a Paragraph-höz; opcionálisan sortöréssel (`<br/>`)."""
+    text = str(value or "").strip()
+    if not text:
+        return ""
+    text = _xml_escape(text)
+    if multi:
+        text = text.replace("\r\n", "\n").replace("\r", "\n")
+        return "<br/>".join(text.split("\n"))
+    return text
+
+
+def _fel_tetel_reszletek(item: dict) -> list[tuple[str, str]]:
+    """Egy tétel részletsorai (címke, érték) — a felülettel azonos mezők."""
+    rows: list[tuple[str, str]] = []
+    hazi = item.get("esemeny_tipus") == kreta_feladatosszesito.HAZI
+
+    def add(cimke: str, ertek) -> None:
+        text = str(ertek or "").strip()
+        if text and text != "-":
+            rows.append((cimke, text))
+
+    if not item.get("hatarido") and item.get("bej_datum"):
+        add("Határidő", "nincs megadva (a bejegyzés dátuma szerepel)")
+    if hazi:
+        add("Leírás", item.get("tartalom"))
+        add("Téma", item.get("tema"))
+        add("Cím", item.get("cim"))
+        add("Tanár", item.get("ertekelo"))
+        add("Bejelentve", _fel_rovid_datum(item.get("bej_datum")))
+        add("Állapot", "Elkészítve" if int(item.get("kesz") or 0) == 1 else "Aktív")
+    else:
+        add("Típus", item.get("mod"))
+        add("Téma", item.get("tema"))
+        add("Cím", item.get("cim"))
+        add("Tanár", item.get("ertekelo"))
+        add("Bejelentve", _fel_rovid_datum(item.get("bej_datum")))
+        add("Leírás", item.get("tartalom"))
+    return rows
+
+
+def _feladatosszesito_pdf(adatok: dict) -> bytes:
+    """A4 álló, listaszerű, nyomtatható feladatösszesítő PDF bytes-ként."""
+    _register_pdf_fonts()
+    NAVY = colors.HexColor("#1f3a5f")
+    INK = colors.HexColor("#2b3440")
+    MUTED = colors.HexColor("#6b7683")
+    LINE = colors.HexColor("#d7dce2")
+    SZAMONK = colors.HexColor("#b4232f")
+    HAZI = colors.HexColor("#8a6100")
+
+    styles = getSampleStyleSheet()
+    cim = ParagraphStyle("FelCim", parent=styles["Heading1"], fontName=_pdf_serif_bold(),
+                         fontSize=19, leading=23, textColor=NAVY)
+    meta = ParagraphStyle("FelMeta", parent=styles["Normal"], fontName=_pdf_font(),
+                          fontSize=9.5, leading=13, textColor=MUTED)
+    gyermek = ParagraphStyle("FelGyermek", parent=styles["Heading2"],
+                             fontName=_pdf_serif_bold(), fontSize=13.5, leading=17,
+                             textColor=colors.white)
+    csoport = ParagraphStyle("FelCsoport", parent=styles["Heading3"], fontName=_pdf_font_bold(),
+                             fontSize=11, leading=14, textColor=NAVY)
+    csoport_szamonk = ParagraphStyle("FelCsoportSz", parent=csoport, textColor=SZAMONK)
+    csoport_hazi = ParagraphStyle("FelCsoportHf", parent=csoport, textColor=HAZI)
+    tetel_fej = ParagraphStyle("FelTetelFej", parent=styles["Normal"], fontName=_pdf_font_bold(),
+                               fontSize=9.8, leading=12.5, textColor=INK)
+    tetel = ParagraphStyle("FelTetel", parent=styles["Normal"], fontName=_pdf_font(),
+                           fontSize=8.8, leading=11.5, textColor=INK, leftIndent=8)
+    ures = ParagraphStyle("FelUres", parent=styles["Normal"], fontName=_pdf_font(),
+                          fontSize=8.8, leading=11.5, textColor=MUTED, leftIndent=8)
+    lablec_stilus = ParagraphStyle("FelLablec", parent=styles["Normal"], fontName=_pdf_font(),
+                                   fontSize=7.5, leading=9, textColor=MUTED)
+
+    kezdo = adatok.get("kezdo") or ""
+    zaro = adatok.get("zaro") or ""
+    idoszak = f"{_fel_rovid_datum(kezdo)} – {_fel_rovid_datum(zaro)}"
+    diak_szoveg = adatok.get("diak") or "Minden gyermek"
+    ossz = adatok.get("osszesen") or {}
+    gyermekek = adatok.get("gyermekek") or []
+
+    story = [
+        Paragraph("SuliHub – Feladatösszesítő", cim),
+        Spacer(1, 0.12 * cm),
+        Paragraph(
+            f"<b>Időszak:</b> {_fel_szoveg(idoszak)} &nbsp;·&nbsp; "
+            f"<b>Gyermek:</b> {_fel_szoveg(diak_szoveg)}", meta),
+        Paragraph(
+            f"<b>Összesen:</b> {int(ossz.get('szamonkeres') or 0)} számonkérés, "
+            f"{int(ossz.get('hazi') or 0)} házi feladat &nbsp;·&nbsp; "
+            f"készült: {datetime.now().strftime('%Y-%m-%d %H:%M')}", meta),
+        Spacer(1, 0.18 * cm),
+        HRFlowable(width="100%", thickness=0.9, color=NAVY, spaceBefore=0, spaceAfter=6),
+    ]
+
+    def tetel_lista(lista, tetel_tipus: str) -> list:
+        flow = []
+        for item in lista:
+            reszek = []
+            datum = kreta_feladatosszesito.hu_datum_nappal(
+                item.get("datum") or item.get("hatarido") or item.get("bej_datum"))
+            tantargy = item.get("tantargy") or "–"
+            fej = f"<b>{_fel_szoveg(datum)}</b> &nbsp;·&nbsp; <b>{_fel_szoveg(tantargy)}</b>"
+            if tetel_tipus == kreta_feladatosszesito.HAZI and int(item.get("kesz") or 0) == 1:
+                fej += " &nbsp;·&nbsp; elvégzett házi"
+            reszek.append(Paragraph(fej, tetel_fej))
+            for cimke, ertek in _fel_tetel_reszletek(item):
+                if cimke == "Leírás":
+                    ertek_html = _fel_szoveg(ertek, multi=True)
+                else:
+                    ertek_html = _fel_szoveg(ertek)
+                reszek.append(Paragraph(
+                    f"<b>{_fel_szoveg(cimke)}:</b> {ertek_html}", tetel))
+            csat = item.get("csatolmanyok") or []
+            if csat:
+                nevek = ", ".join(_fel_szoveg(c.get("nev") or "melléklet") for c in csat)
+                reszek.append(Paragraph(f"<b>Mellékletek:</b> {nevek}", tetel))
+            reszek.append(HRFlowable(width="100%", thickness=0.4, color=LINE,
+                                     spaceBefore=2, spaceAfter=4))
+            flow.append(KeepTogether(reszek))
+        return flow
+
+    for idx, g in enumerate(gyermekek):
+        if idx > 0:
+            story.append(PageBreak())
+        nev = _fel_szoveg(g.get("diak_nev") or "Ismeretlen")
+        db = int(g.get("osszes_db") or 0)
+        fej_tabla = Table(
+            [[Paragraph(f"{nev} <font size=9>({db} tétel)</font>", gyermek)]],
+            colWidths=[17.0 * cm])
+        fej_tabla.setStyle(TableStyle([
+            ("BACKGROUND", (0, 0), (-1, -1), NAVY),
+            ("LEFTPADDING", (0, 0), (-1, -1), 8),
+            ("RIGHTPADDING", (0, 0), (-1, -1), 8),
+            ("TOPPADDING", (0, 0), (-1, -1), 5),
+            ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
+        ]))
+        story += [fej_tabla, Spacer(1, 0.18 * cm)]
+
+        szam = g.get("szamonkeresek") or []
+        story.append(Paragraph(
+            f"Számonkérések ({int(g.get('szamonkeres_db') or 0)})", csoport_szamonk))
+        if szam:
+            story += tetel_lista(szam, kreta_feladatosszesito.SZAMONKERES)
+        else:
+            story.append(Paragraph("Nincs számonkérés ebben az időszakban.", ures))
+        story.append(Spacer(1, 0.15 * cm))
+
+        hazik = g.get("hazik") or []
+        story.append(Paragraph(
+            f"Házi feladatok ({int(g.get('hazi_db') or 0)})", csoport_hazi))
+        if hazik:
+            story += tetel_lista(hazik, kreta_feladatosszesito.HAZI)
+        else:
+            story.append(Paragraph("Nincs házi feladat ebben az időszakban.", ures))
+
+    if not gyermekek:
+        story.append(Paragraph("Nincs megjeleníthető gyermek.", ures))
+
+    def lablec(canvas, doc):
+        canvas.saveState()
+        canvas.setFont(_pdf_font(), 7.5)
+        canvas.setFillColor(MUTED)
+        canvas.drawString(1.6 * cm, 0.8 * cm,
+                          f"SuliHub – Feladatösszesítő · {idoszak} · {diak_szoveg}")
+        canvas.drawRightString(A4[0] - 1.6 * cm, 0.8 * cm, f"{doc.page}. oldal")
+        canvas.restoreState()
+
+    buffer = io.BytesIO()
+    doc = SimpleDocTemplate(
+        buffer, pagesize=A4, leftMargin=1.6 * cm, rightMargin=1.6 * cm,
+        topMargin=1.5 * cm, bottomMargin=1.6 * cm,
+        title="SuliHub – Feladatösszesítő",
+        author="SuliHub",
+    )
+    doc.build(story, onFirstPage=lablec, onLaterPages=lablec)
+    return buffer.getvalue()
+
+
+@bp.route("/api/feladatosszesito/export_pdf")
+def api_feladatosszesito_export_pdf():
+    """A feladatösszesítő nyomtatható PDF-je (inline, A4 álló)."""
+    diak = diak_szuro(request.args.get("diak", ""))
+    try:
+        kezdo, zaro = kreta_feladatosszesito.parse_period(
+            request.args.get("kezdo", ""), request.args.get("zaro", ""))
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+
+    if os.path.exists(DB_FILE):
+        conn = get_db_connection()
+        try:
+            adatok = kreta_feladatosszesito.collect(conn, diak, kezdo, zaro)
+        finally:
+            conn.close()
+    else:
+        adatok = kreta_feladatosszesito.empty_result(diak, kezdo, zaro)
+
+    try:
+        pdf = _feladatosszesito_pdf(adatok)
+    except Exception as exc:  # a PDF hibája ne 500-as nyers stacktrace legyen
+        print(f"[Feladatösszesítő] PDF hiba: {exc}")
+        return jsonify({"error": "A PDF generálása nem sikerült."}), 500
+
+    biztonsagos = re.sub(r"[^A-Za-z0-9._-]+", "_", diak or "minden_gyermek")[:40]
+    response = Response(pdf, mimetype="application/pdf")
+    response.headers["Content-Disposition"] = (
+        f"inline; filename=\"feladatosszesito_{biztonsagos}_{kezdo}_{zaro}.pdf\"")
     return response

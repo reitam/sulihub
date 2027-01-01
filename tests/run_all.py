@@ -20,7 +20,8 @@ TESTS = ["test_scheduler.py", "test_szunet.py", "test_a_package.py", "test_pdf_f
          "test_hazi_csatolmany.py", "test_uzenet_kuldes.py", "test_uzenetek_kuldott.py",
          "test_felhasznalok.py", "test_ertesites.py",
          "test_beallitasok.py", "test_beallitasok_ui.py",
-         "test_uzenet_kuldes_ui.py", "test_uzenetek_thread_ui.py"]
+         "test_uzenet_kuldes_ui.py", "test_uzenetek_thread_ui.py",
+         "test_feladatosszesito.py", "test_feladatosszesito_ui.py"]
 
 # Ezek a csomagok valódi böngészőt (Playwright/Chromium) indítanak — lassúak,
 # és a CI-ban külön (main/éjszakai) jobban futnak.
@@ -35,6 +36,7 @@ BROWSER_TESTS = [
     "test_beallitasok_ui.py",
     "test_uzenet_kuldes_ui.py",
     "test_uzenetek_thread_ui.py",
+    "test_feladatosszesito_ui.py",
 ]
 FAST_TESTS = [name for name in TESTS if name not in BROWSER_TESTS]
 

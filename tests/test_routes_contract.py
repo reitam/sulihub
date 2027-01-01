@@ -114,6 +114,9 @@ EXPECTED_RULES = [
     ("/api/beallitasok/config/tartalom", ["GET"]),
     ("/api/beallitasok/backup/<nev>/visszaallitas", ["POST"]),
     ("/api/beallitasok/backup/<nev>", ["GET"]),
+    # Feladatösszesítő (nyomtatható házi + számonkérés áttekintő)
+    ("/api/feladatosszesito", ["GET"]),
+    ("/api/feladatosszesito/export_pdf", ["GET"]),
 ]
 
 _hibak = []

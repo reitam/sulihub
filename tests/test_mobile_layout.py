@@ -419,7 +419,10 @@ try:
                         tipus: tipus ? tipus.innerText.trim() : ''};
             }""")
             ok(szk and szk["tipus"] == "SZK", f"a számonkérés rövidítése SZK: {szk}")
-            ok(szk and szk["datum"] == "11.25.",
+            # A rövid dátum az aktuális évben „11.25.", más évben „2026.11.25.” —
+            # a teszt dátumfüggetlen (a fixture 2026-os; 2027-től évvel jelenik meg).
+            szk_elvart = "11.25." if date.today().year == 2026 else "2026.11.25."
+            ok(szk and szk["datum"] == szk_elvart,
                f"mobilon a számonkérés mellett a határidő látszik: {szk and szk['datum']!r}")
             ok(szk and "Határidő" in szk["title"] and "2026. 11. 25." in szk["title"],
                f"a dátum tooltipje a határidőt jelzi: {szk and szk['title']!r}")

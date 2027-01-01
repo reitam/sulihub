@@ -102,6 +102,20 @@ a saját szerveren maradnak.
   részletekben az eredeti → aktuális érték látszik; az esti digest egy összevont
   sort mutat.
 
+### 🖨️ Feladatösszesítő (nyomtatható házi + számonkérés)
+- Külön fül **időszak-választással** (kezdő/záró dátum, „Ez a hét”, „Következő hét”,
+  „Ez a hónap” gyorsgombok; alapból az aktuális hét hétfő–vasárnap).
+- A kiválasztott időszak **házi feladatai és bejelentett számonkérései** gyermekenként
+  külön szekcióban, ezen belül **Számonkérések** / **Házi feladatok** csoportban,
+  dátum szerint, minden részlettel (tantárgy, mód/típus, téma, cím, leírás, tanár,
+  bejegyzés dátuma, állapot, mellékletek).
+- **Minden gyermek** választva mindenki külön szekciót kap (nyomtatásban külön oldalon),
+  egy gyermeknél csak az ő tételei jelennek meg. A gyermek-profil / gyerek-fiók
+  szűri (utóbbi szerveroldalon is).
+- **Nyomtatás** (böngésző-nyomtatás, A4 álló, listaszerű nyomtatási nézet) és
+  **PDF** letöltés (`/api/feladatosszesito/export_pdf`, A4 álló, gyermekenként külön
+  oldal).
+
 ### 🧭 Áttekintés (dashboard)
 - Nyitó fül **6 kattintható csempével** (**következő házi feladatok** és **következő
  számonkérések** a következő 10 napra, **új jegyek** / **új üzenetek** az elmúlt 10 napban,
