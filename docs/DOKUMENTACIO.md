@@ -738,8 +738,10 @@ megjelenik. Teszt: `tests/test_first_seen.py`.
 
 ### 2.23. Feladatösszesítő (nyomtatható házi + számonkérés)
 
-A **Feladatösszesítő** fül időszakra (kezdő/záró dátum; alapból az aktuális hét,
-gyorsgombok: Ez a hét / Következő hét / Ez a hónap) listázza a **Házi feladat** és a
+A **Feladatok Naptár Nézet** fülön belüli **Összesítő / Nyomtatás** al-fül (a
+**Naptár** mellett; a főmenü nem bővül) időszakra (kezdő/záró dátum; alapból az
+aktuális hét, gyorsgombok: Ez a hét / Következő hét / Ez a hónap) listázza a
+**Házi feladat** és a
 **Bejelentett számonkérés** típusú tételeket. A szűrés a **határidő** szerint történik;
 ha egy tételnél nincs érvényes határidő, a **bejegyzés dátuma** számít. Minden tétel
 minden elérhető részlete látszik: tantárgy, mód/típus (számonkérés), téma, cím, leírás,

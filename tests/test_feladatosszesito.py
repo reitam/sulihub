@@ -299,11 +299,15 @@ config_ir(False)
 
 print("\n6) Felületi elemek és JS")
 html = client.get("/").get_data(as_text=True)
-for elem in ("osszesito-tab", "osszesito-pane", "osszesitoDiak", "osszesitoKezdo",
-             "osszesitoZaro", "btnOsszesitoNyomtat", "btnOsszesitoPdf",
-             "btnOsszesitoEzHet", "btnOsszesitoKovHet", "btnOsszesitoEzHonap",
-             "osszesitoEredmeny", "osszesitoOsszegzes", "printFeladatosszesito"):
+for elem in ("feladatSubTabs", "feladatNaptarTab", "feladatOsszesitoTab",
+             "feladatNaptarPane", "feladatOsszesitoPane", "osszesitoDiak",
+             "osszesitoKezdo", "osszesitoZaro", "btnOsszesitoNyomtat",
+             "btnOsszesitoPdf", "btnOsszesitoEzHet", "btnOsszesitoKovHet",
+             "btnOsszesitoEzHonap", "osszesitoEredmeny", "osszesitoOsszegzes",
+             "printFeladatosszesito"):
     ok(f'id="{elem}"' in html, f"a sablonban van: {elem}")
+ok('id="osszesito-tab"' not in html and 'id="osszesito-pane"' not in html,
+   "nincs külön főmenü-fül (a Feladatok Naptár Nézet alatt van al-fülként)")
 js = client.get("/static/js/app-main.js").get_data(as_text=True)
 ok("/api/feladatosszesito" in js and "/api/feladatosszesito/export_pdf" in js
    and "feladatosszesitoNyomtat" in js and "printFeladatosszesito" in js,

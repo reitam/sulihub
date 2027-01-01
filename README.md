@@ -103,8 +103,10 @@ a saját szerveren maradnak.
   sort mutat.
 
 ### 🖨️ Feladatösszesítő (nyomtatható házi + számonkérés)
-- Külön fül **időszak-választással** (kezdő/záró dátum, „Ez a hét”, „Következő hét”,
-  „Ez a hónap” gyorsgombok; alapból az aktuális hét hétfő–vasárnap).
+- A **Feladatok Naptár Nézet** fülön belül, a **Naptár** mellett külön
+  **Összesítő / Nyomtatás** al-fül **időszak-választással** (kezdő/záró dátum,
+  „Ez a hét”, „Következő hét”, „Ez a hónap” gyorsgombok; alapból az aktuális hét
+  hétfő–vasárnap).
 - A kiválasztott időszak **házi feladatai és bejelentett számonkérései** gyermekenként
   külön szekcióban, ezen belül **Számonkérések** / **Házi feladatok** csoportban,
   dátum szerint, minden részlettel (tantárgy, mód/típus, téma, cím, leírás, tanár,

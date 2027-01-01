@@ -164,8 +164,22 @@ try:
             await page.goto(base, wait_until="domcontentloaded", timeout=60000)
             await page.wait_for_timeout(1200)
 
-            print("\n1) Fül megnyitása, alapértelmezett hét, gyermekenkénti bontás")
-            await page.click("#osszesito-tab")
+            print("\n1) Feladatok fül alatti Összesítő al-fül, alapértelmezett hét, gyermekenkénti bontás")
+            await page.click("#naptar-tab")
+            await page.wait_for_timeout(500)
+            menu = await page.evaluate("""() => ({
+                mainOsszesito: !!document.querySelector('#mainTab #osszesito-tab'),
+                subtabs: [...document.querySelectorAll('#feladatSubTabs .nav-link')]
+                    .map(e => e.innerText.trim()),
+                naptarAktiv: !!document.querySelector('#feladatNaptarPane.active')
+            })""")
+            ok(not menu["mainOsszesito"],
+               "nincs külön Feladatösszesítő a főmenüben (a fő fül-sáv nem zsúfolódik)")
+            ok(len(menu["subtabs"]) == 2 and "Naptár" in menu["subtabs"][0]
+               and "Összesítő" in menu["subtabs"][1],
+               f"a Feladatok fül alatt két al-fül van: {menu['subtabs']}")
+            ok(menu["naptarAktiv"], "alapból a Naptár al-fül aktív")
+            await page.click("#feladatOsszesitoTab")
             await page.wait_for_selector(".osszesito-gyermek", timeout=10000)
             await page.wait_for_timeout(400)
 
@@ -206,6 +220,20 @@ try:
                "az időszakon kívüli tétel nem jelenik meg")
             ok(allapot["keszBadge"], "az elkészített házi „Elkészítve” jelvényt kap")
             ok("/static/csatolmanyok/" in allapot["link"], f"a melléklet linkje: {allapot['link']}")
+
+            # Váltás vissza a Naptár al-fülre, majd újra az Összesítőre
+            await page.click("#feladatNaptarTab")
+            await page.wait_for_timeout(500)
+            naptar = await page.evaluate("""() => ({
+                naptarAktiv: !!document.querySelector('#feladatNaptarPane.active'),
+                naptarLathato: (() => { const e = document.getElementById('calendar');
+                    return !!(e && e.getBoundingClientRect().width > 0); })()
+            })""")
+            ok(naptar["naptarAktiv"] and naptar["naptarLathato"],
+               f"visszaváltva a Naptár al-fülre a naptár látszik: {naptar}")
+            await page.click("#feladatOsszesitoTab")
+            await page.wait_for_selector(".osszesito-gyermek", timeout=10000)
+            await page.wait_for_timeout(400)
 
             print("\n2) Egy gyerek kiválasztva: csak az övé")
             await page.select_option("#osszesitoDiak", "Első Gyerek")
@@ -387,7 +415,9 @@ try:
             page = await ctx.new_page()
             await page.goto(base, wait_until="domcontentloaded", timeout=60000)
             await page.wait_for_timeout(1200)
-            await page.click("#osszesito-tab")
+            await page.click("#naptar-tab")
+            await page.wait_for_timeout(500)
+            await page.click("#feladatOsszesitoTab")
             await page.wait_for_selector(".osszesito-gyermek", timeout=10000)
             await page.wait_for_timeout(400)
             zar = await page.evaluate("""() => {
@@ -413,17 +443,20 @@ try:
             await page.goto(base, wait_until="domcontentloaded", timeout=60000)
             await page.wait_for_timeout(1200)
             await page.evaluate(
-                "() => bootstrap.Tab.getOrCreateInstance(document.getElementById('osszesito-tab')).show()")
+                "() => bootstrap.Tab.getOrCreateInstance(document.getElementById('naptar-tab')).show()")
+            await page.wait_for_timeout(500)
+            await page.evaluate(
+                "() => bootstrap.Tab.getOrCreateInstance(document.getElementById('feladatOsszesitoTab')).show()")
             await page.wait_for_selector(".osszesito-tetel", timeout=10000)
             await page.wait_for_timeout(500)
             sw = await page.evaluate("document.documentElement.scrollWidth")
-            ok(sw <= 393, f"a feladatösszesítő fül mobilon nem csordul túl ({sw} px)")
+            ok(sw <= 393, f"a feladatösszesítő al-fül mobilon nem csordul túl ({sw} px)")
             szelesseg = await page.evaluate("""() => {
-                const r = document.getElementById('osszesito-pane').getBoundingClientRect();
+                const r = document.getElementById('feladatOsszesitoPane').getBoundingClientRect();
                 return {w: r.width, right: r.right};
             }""")
             ok(szelesseg["right"] <= 394 and szelesseg["w"] > 0,
-               f"a fül a képernyőn belül van: {szelesseg}")
+               f"az al-fül a képernyőn belül van: {szelesseg}")
             await ctx.close()
 
             await b.close()

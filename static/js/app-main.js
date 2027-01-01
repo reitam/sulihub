@@ -3042,16 +3042,27 @@ $(document).ready(function() {
             const statDiak = $('#rewardFilterDiak').val();
             if (statDiak) $('#riportDiak').val(statDiak);
         } else if (e.target.id === 'naptar-tab') {
-            if (!calendar) {
+            // A Feladatok fül alatt két al-fül van (Naptár / Összesítő). Ha az
+            // Összesítő aktív, azt frissítjük; különben a naptárat.
+            if ($('#feladatOsszesitoTab').hasClass('active')) {
+                loadFeladatosszesito();
+            } else if (!calendar) {
                 initCalendar();
             } else {
                 calendar.refetchEvents();
                 calendar.updateSize();
             }
+        } else if (e.target.id === 'feladatOsszesitoTab') {
+            loadFeladatosszesito();
+        } else if (e.target.id === 'feladatNaptarTab') {
+            if (!calendar) {
+                initCalendar();
+            } else {
+                calendar.updateSize();
+                calendar.refetchEvents();
+            }
         } else if (e.target.id === 'logs-tab') {
             fetchSyncLogFile();
-        } else if (e.target.id === 'osszesito-tab') {
-            loadFeladatosszesito();
         }
     });
 
@@ -3083,7 +3094,7 @@ $(document).ready(function() {
         loadHianyzasok();
         if (orarendCalendar) orarendCalendar.refetchEvents();
         if (calendar) calendar.refetchEvents();
-        if ($('#osszesito-pane').hasClass('active')) loadFeladatosszesito();
+        if ($('#feladatOsszesitoPane').hasClass('active')) loadFeladatosszesito();
     });
 
     $('#filterTipus, #filterTantargy').change(function() {
