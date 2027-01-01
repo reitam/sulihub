@@ -2,8 +2,8 @@
 
 | | |
 |---|---|
-| **Dokumentum verziója** | 1.43 |
-| **A rendszer verziója** | v2.17.0 |
+| **Dokumentum verziója** | 1.44 |
+| **A rendszer verziója** | v2.18.0 |
 | **Utolsó frissítés** | 2027-01-01 |
 
 ---
